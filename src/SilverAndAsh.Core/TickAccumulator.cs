@@ -17,6 +17,8 @@ public sealed class TickAccumulator
     private readonly double _speed;
     // Kept in whole and part ticks (not seconds) and in double, so that subtracting a tick is exact and a long run does not drift.
     private double _leftoverTicks;
+    // The leftover the picture stands at while it stands (the pause menu, issue #1851); null while it moves.
+    private double? _standingTicks;
 
     /// <summary>
     /// <paramref name="speed"/> is how many times faster than real time the game runs (<c>--speed</c>, issue #1032): one real
@@ -37,18 +39,33 @@ public sealed class TickAccumulator
 
     /// <summary>
     /// How far the current moment is between the last tick and the next one: 0 = exactly at the last tick,
-    /// almost 1 = just before the next. Used to blend positions for smooth drawing (interpolation).
+    /// almost 1 = just before the next. Used to blend positions for smooth drawing (interpolation). While the picture stands
+    /// (<see cref="Advance"/>) it stays where it was.
     /// </summary>
-    public float Alpha => (float)Math.Clamp(_leftoverTicks, 0d, 1d);
+    public float Alpha => (float)Math.Clamp(_standingTicks ?? _leftoverTicks, 0d, 1d);
 
     /// <summary>
     /// Adds the real time of one frame and returns how many simulation ticks should run now.
+    /// <para>
+    /// With <paramref name="pictureStands"/> (the pause menu, issue #1851) ticks are still counted, so the pause reaches the
+    /// world as input, but <see cref="Alpha"/> stays where it stood; the first frame without it goes on from that moment.
+    /// </para>
     /// </summary>
-    public int Advance(float elapsedSeconds)
+    public int Advance(float elapsedSeconds, bool pictureStands = false)
     {
         if (!float.IsFinite(elapsedSeconds) || elapsedSeconds < 0f)
         {
             throw new ArgumentOutOfRangeException(nameof(elapsedSeconds), elapsedSeconds, "Elapsed time must be a finite, non-negative number.");
+        }
+
+        if (pictureStands)
+        {
+            _standingTicks ??= _leftoverTicks;
+        }
+        else if (_standingTicks is { } stoodAt)
+        {
+            _leftoverTicks = stoodAt;
+            _standingTicks = null;
         }
 
         _leftoverTicks += elapsedSeconds * _speed * SimulationClock.TicksPerSecond;
