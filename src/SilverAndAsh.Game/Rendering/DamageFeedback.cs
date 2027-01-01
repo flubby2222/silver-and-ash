@@ -58,8 +58,11 @@ internal sealed class DamageFeedback
         }
     }
 
-    /// <summary>The number of a heal beside the health bar, part of the HUD.</summary>
-    public void DrawHealNumber()
+    /// <summary>
+    /// The number of a heal beside the health bar, part of the HUD over the picture <paramref name="pictureWidth"/> x
+    /// <paramref name="pictureHeight"/>; beside the corner left <paramref name="free"/> for a camera (issue #1278).
+    /// </summary>
+    public void DrawHealNumber(FreeCorner free, int pictureWidth, int pictureHeight)
     {
         var height = Raylib.GetScreenHeight();
 
@@ -68,7 +71,9 @@ internal sealed class DamageFeedback
             // "+50" bottom left, clear of the minimap (issue #1463), rising a little and fading out.
             var text = $"+{_healAmount}";
             var rise = (int)(18 * (1f - _heal));
-            PixelText.Draw(text, MinimapLayout.ClearOfMinimap(250, height), height - 70 - rise, 24, new Color(235, 205, 120, (int)(255 * MathF.Min(1f, _heal * 2f))));
+            var screen = Letterbox.Fit(pictureWidth, pictureHeight, Raylib.GetScreenWidth(), height);
+            var x = free.ClearOfFreeArea(MinimapLayout.ClearOfMinimap(250, height), HudCanvas.For(pictureWidth), screen);
+            PixelText.Draw(text, x, height - 70 - rise, 24, new Color(235, 205, 120, (int)(255 * MathF.Min(1f, _heal * 2f))));
         }
     }
 }

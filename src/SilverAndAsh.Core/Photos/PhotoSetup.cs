@@ -80,6 +80,12 @@ public sealed record PhotoSetup(GameWorld World)
     /// </summary>
     public bool ShowsOnlyTheWorld { get; init; }
 
+    /// <summary>The corner the HUD leaves free for a camera (issue #1278); by default none.</summary>
+    public FreeCorner FreeCorner { get; init; }
+
+    /// <summary>Whether the free area is framed in the picture - a frame only a photo has (issue #1278).</summary>
+    public bool MarksFreeCorner { get; init; }
+
     /// <summary>
     /// The place of somebody who looks on, and the point they look at (issue #1581): the game draws the scene from there, with the hunter where
     /// the player stands. Null: the picture is what the player sees.

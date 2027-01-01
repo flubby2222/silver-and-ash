@@ -553,3 +553,24 @@ hall-props-corner | ticks 1 menu None ----- | The two barrels and the bucket in 
 hall-props-urn | ticks 1 menu None ----- | The urn beside the gate of Gorm's hall (issue #1855).
 hall-props-bucket | ticks 1 menu None ----- | The bucket at the end wall of Gorm's hall (issue #1855).
 hall-props-jug | ticks 1 menu None ----- | The jug by the west wall of Gorm's hall (issue #1867).
+free-off-fight | ticks 170 menu None ----- | The HUD in a fight with the minimap and a pickup message, no corner free, the HUD of today (issue #1278).
+free-off-gorm | ticks 120 menu None ----S | The HUD against Gorm with his bar and a pickup message, no corner free, the HUD of today (issue #1278).
+free-top-left-fight | ticks 170 menu None ----- | The HUD in a fight with the minimap and a pickup message, top left free, the life and level group moved down under it (issue #1278).
+free-top-left-gorm | ticks 120 menu None ----S | The HUD against Gorm with his bar and a pickup message, top left free, the life and level group moved down under it (issue #1278).
+free-top-left-b-fight | ticks 170 menu None ----- | The HUD in a fight with the minimap and a pickup message, top left free, the life and level group moved down above the minimap (issue #1278).
+free-top-left-b-gorm | ticks 120 menu None ----S | The HUD against Gorm with his bar and a pickup message, top left free, the life and level group moved down above the minimap (issue #1278).
+free-top-right-fight | ticks 170 menu None ----- | The HUD in a fight with the minimap and a pickup message, top right free, silver and keys moved down under it (issue #1278).
+free-top-right-gorm | ticks 120 menu None ----S | The HUD against Gorm with his bar and a pickup message, top right free, silver and keys moved down under it (issue #1278).
+free-bottom-left-fight | ticks 170 menu None ----- | The HUD in a fight with the minimap and a pickup message, bottom left free, the minimap moved to the top right (issue #1278).
+free-bottom-left-gorm | ticks 120 menu None ----S | The HUD against Gorm with his bar and a pickup message, bottom left free, the minimap moved to the top right (issue #1278).
+free-bottom-left-b-fight | ticks 170 menu None ----- | The HUD in a fight with the minimap and a pickup message, bottom left free, the minimap moved up above it (issue #1278).
+free-bottom-left-b-gorm | ticks 120 menu None ----S | The HUD against Gorm with his bar and a pickup message, bottom left free, the minimap moved up above it (issue #1278).
+free-bottom-right-fight | ticks 170 menu None ----- | The HUD in a fight with the minimap and a pickup message, bottom right free, the weapons moved to the middle above the stamina (issue #1278).
+free-bottom-right-gorm | ticks 120 menu None ----S | The HUD against Gorm with his bar and a pickup message, bottom right free, the weapons moved to the middle above the stamina (issue #1278).
+free-bottom-right-b-fight | ticks 170 menu None ----- | The HUD in a fight with the minimap and a pickup message, bottom right free, the weapons moved up above it (issue #1278).
+free-bottom-right-b-gorm | ticks 120 menu None ----S | The HUD against Gorm with his bar and a pickup message, bottom right free, the weapons moved up above it (issue #1278).
+free-off-card | ticks 1 menu None ----- | The HUD while looking at the rifle in the showroom, its card and the stats, no corner free, the HUD of today (issue #1278).
+free-top-left-card | ticks 1 menu None ----- | The HUD while looking at the rifle in the showroom, its card and the stats, top left free, the life and level group moved down under it (issue #1278).
+free-top-right-card | ticks 1 menu None ----- | The HUD while looking at the rifle in the showroom, its card and the stats, top right free, silver and keys moved down under it (issue #1278).
+free-bottom-left-card | ticks 1 menu None ----- | The HUD while looking at the rifle in the showroom, its card and the stats, bottom left free, the minimap moved to the top right (issue #1278).
+free-bottom-right-b-card | ticks 1 menu None ----- | The HUD while looking at the rifle in the showroom, its card and the stats, bottom right free, the weapons moved up above it (issue #1278).

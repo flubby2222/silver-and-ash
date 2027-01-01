@@ -41,10 +41,10 @@ internal static class GearView
         var top = GearLayout.Top(hud.Layout);
 
         Raylib.BeginMode2D(camera);
-        DrawCard(hud, card, GearLayout.Card(card, hud.Font, top), fade, ticks);
+        DrawCard(hud, card, FreeCorner.PlaceCard(card, hud.Font, canvas, top, hud.Taken), fade, ticks);
         if (panel is not null)
         {
-            DrawPanel(hud, panel, GearLayout.Panel(panel, hud.Font, canvas, top), fade);
+            DrawPanel(hud, panel, FreeCorner.PlacePanel(panel, hud.Font, canvas, top, hud.Taken), fade);
         }
 
         Raylib.EndMode2D();

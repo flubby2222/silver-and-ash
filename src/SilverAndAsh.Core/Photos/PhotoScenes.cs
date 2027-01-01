@@ -60,6 +60,7 @@ public static class PhotoScenes
         .. PropScenes.All(),
         .. CandleScenes.Photos(),
         .. HallPropScenes.All(),
+        .. FreeCornerScenes.All(),
     ];
 
     /// <summary>
@@ -1879,7 +1880,7 @@ public static class PhotoScenes
     }
 
     // A run some rooms in (issue #369): three items, silver and a key, a quarter of the life gone.
-    private static GameWorld Equipped(GameWorld world)
+    internal static GameWorld Equipped(GameWorld world)
     {
         var player = world.Player;
         player.Take(ItemKind.IronFlask);
@@ -1916,7 +1917,7 @@ public static class PhotoScenes
     }
 
     // One level up whose boon waits (issue #369).
-    private static GameWorld LevelUp(GameWorld world)
+    internal static GameWorld LevelUp(GameWorld world)
     {
         world.Player.AddExperience(world.Player.ExperienceToNextLevel, new List<GameEvent>());
         return world;
@@ -1955,7 +1956,7 @@ public static class PhotoScenes
     }
 
     // A quarter of his health gone, still in phase 1.
-    private static GameWorld QuarterOfGorm(GameWorld world)
+    internal static GameWorld QuarterOfGorm(GameWorld world)
     {
         var gorm = world.Gorm!;
         gorm.TakeDamage(gorm.MaxHealth / 4, new List<GameEvent>());

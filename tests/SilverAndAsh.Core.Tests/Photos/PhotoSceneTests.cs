@@ -231,6 +231,10 @@ public class PhotoSceneTests
             "menu-settings-audio", // issue #1805: the settings have pages
             "hall-props-corner", "hall-props-urn", "hall-props-bucket", // issue #1855
             "hall-props-jug", // issue #1867
+            "free-off-fight", "free-off-gorm", "free-top-left-fight", "free-top-left-gorm", "free-top-left-b-fight", "free-top-left-b-gorm", // issue #1278
+            "free-top-right-fight", "free-top-right-gorm", "free-bottom-left-fight", "free-bottom-left-gorm", "free-bottom-left-b-fight", "free-bottom-left-b-gorm",
+            "free-bottom-right-fight", "free-bottom-right-gorm", "free-bottom-right-b-fight", "free-bottom-right-b-gorm",
+            "free-off-card", "free-top-left-card", "free-top-right-card", "free-bottom-left-card", "free-bottom-right-b-card",
         ];
 
         Assert.Equal(wanted.Order(), PhotoScenes.All.Select(scene => scene.Name).Order());

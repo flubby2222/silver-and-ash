@@ -100,24 +100,39 @@ public static class MinimapLayout
     // How far the disc of the north mark reaches from its middle.
     private const float NorthReach = 8f;
 
-    /// <summary>The top of the frame on <paramref name="canvas"/>.</summary>
-    public static int Top(HudCanvas canvas)
-    {
-        return canvas.Height - HudLayout.Spacing - Size;
-    }
+    // The line the silver and keys field ends on with its ornament: its body of 28 lines and 3 of rivets under it.
+    private const int CurrencyBottom = HudLayout.Spacing + 28 + 3;
 
-    /// <summary>The frame of the minimap on <paramref name="canvas"/>.</summary>
-    public static HudRect Bounds(HudCanvas canvas) => new(HudLayout.Spacing, Top(canvas), Size, Size);
+    /// <summary>The top of the frame on <paramref name="canvas"/>.</summary>
+    public static int Top(HudCanvas canvas, FreeCorner free = default) => Bounds(canvas, free).Y;
+
+    /// <summary>
+    /// The frame of the minimap on <paramref name="canvas"/>: bottom left, and with that corner free for a camera (issue
+    /// #1278) top right under the silver and keys, or (second arrangement) above the camera.
+    /// </summary>
+    public static HudRect Bounds(HudCanvas canvas, FreeCorner free = default)
+    {
+        var home = new HudRect(HudLayout.Spacing, canvas.Height - HudLayout.Spacing - Size, Size, Size);
+        if (free.Corner != HudCorner.BottomLeft || free.Area(canvas) is not { } area)
+        {
+            return home;
+        }
+
+        return free.Second
+            ? home with { Y = area.Y - HudLayout.Spacing - Size }
+            : home with { X = canvas.Width - HudLayout.Spacing - Size, Y = CurrencyBottom + HudLayout.Spacing };
+    }
 
     /// <summary>
     /// The minimap in the window, for a HUD canvas <paramref name="canvas"/> lying in <paramref name="screen"/>.
     /// </summary>
-    public static MinimapPlace Place(ScreenRect screen, HudCanvas canvas)
+    public static MinimapPlace Place(ScreenRect screen, HudCanvas canvas, FreeCorner free = default)
     {
         var scale = screen.Width / canvas.Width;
         var side = Whole(Size * scale);
-        var left = Whole(screen.X + (HudLayout.Spacing * scale));
-        var top = Whole(screen.Y + (Top(canvas) * scale));
+        var bounds = Bounds(canvas, free);
+        var left = Whole(screen.X + (bounds.X * scale));
+        var top = Whole(screen.Y + (bounds.Y * scale));
 
         // One raster pixel is as many window pixels as the canvas pixel is at least: crisp, and never more than a few
         // ten thousand of them however large the window is.

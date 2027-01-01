@@ -250,6 +250,16 @@ internal sealed class HudView : IDisposable
         _bossTrail.Reset();
     }
 
+    // What the last frame of the HUD covers while a corner is free (issue #1278): the card of a piece of equipment and
+    // the stat panel go around it.
+    private readonly List<HudRect> _taken = [];
+
+    /// <summary>The corner the HUD leaves free for a camera (issue #1278); by default none.</summary>
+    public FreeCorner FreeCorner { get; set; }
+
+    /// <summary>What <see cref="Draw"/> and <see cref="DrawMinimap"/> covered last; empty while no corner is free.</summary>
+    public IReadOnlyList<HudRect> Taken => _taken;
+
     /// <summary>
     /// Draws the HUD of <paramref name="player"/> over a picture of the 3D world <paramref name="pictureWidth"/> x
     /// <paramref name="pictureHeight"/> pixels, placed in the window as <see cref="LowResolutionTarget"/> places it.
@@ -266,7 +276,10 @@ internal sealed class HudView : IDisposable
         }
 
         var canvas = HudCanvas.For(pictureWidth);
-        var picture = _layout.Arrange(readout, _toast, canvas, WeaponPictures?.Loaded, _toastEffect, WeaponPictures?.LoadedPieces);
+        var picture = _layout.Arrange(
+            readout, _toast, canvas, WeaponPictures?.Loaded, _toastEffect, WeaponPictures?.LoadedPieces, FreeCorner);
+        _taken.Clear();
+        _taken.AddRange(FreeCorner.Taken(picture, canvas));
         var screen = Letterbox.Fit(pictureWidth, pictureHeight, Raylib.GetScreenWidth(), Raylib.GetScreenHeight());
         var camera = new Camera2D(new Vector2(screen.X, screen.Y), Vector2.Zero, 0f, screen.Width / canvas.Width);
         RenderWeaponTiles(picture.Models, PictureSeconds(world), picture.Pieces);
@@ -426,7 +439,8 @@ internal sealed class HudView : IDisposable
     }
 
     /// <summary>
-    /// The minimap of <paramref name="player"/> (issue #1463), bottom left of the HUD over the same picture as
+    /// The minimap of <paramref name="player"/> (issue #1463), bottom left of the HUD (elsewhere while that corner is free,
+    /// issue #1278) over the same picture as
     /// <see cref="Draw"/>; nothing while <see cref="MinimapData.Of"/> has nothing to show.
     /// </summary>
     public void DrawMinimap(GameWorld world, Player player, bool rotating, int pictureWidth, int pictureHeight)
@@ -437,7 +451,13 @@ internal sealed class HudView : IDisposable
         }
 
         var screen = Letterbox.Fit(pictureWidth, pictureHeight, Raylib.GetScreenWidth(), Raylib.GetScreenHeight());
-        _minimap.Draw(this, data, MinimapLayout.Place(screen, HudCanvas.For(pictureWidth)), rotating);
+        var canvas = HudCanvas.For(pictureWidth);
+        if (FreeCorner.Corner != HudCorner.None)
+        {
+            _taken.Add(MinimapLayout.Bounds(canvas, FreeCorner));
+        }
+
+        _minimap.Draw(this, data, MinimapLayout.Place(screen, canvas, FreeCorner), rotating);
     }
 
     /// <summary>
