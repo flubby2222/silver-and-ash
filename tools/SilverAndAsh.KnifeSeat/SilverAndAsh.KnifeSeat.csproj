@@ -1,5 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- Not in the solution: a measuring tool that borrows from the tests how the enemies are drawn without a window. -->
+  <!-- A measuring tool (issue #1875) that borrows from the tests how the enemies are drawn without a window. -->
   <PropertyGroup>
     <OutputType>Exe</OutputType>
   </PropertyGroup>
