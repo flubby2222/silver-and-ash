@@ -1,0 +1,4 @@
+[
+ {"name": "StillHourA", "modell": "still_hour_a", "ansicht": "front", "hell": 0.5, "spreizen": [40, 235], "reihen": ["Messing/Gold", "Eisen", "Holz"]},
+ {"name": "StillHourB", "modell": "still_hour_b", "ansicht": "front", "hell": 0.55, "spreizen": [40, 230], "reihen": ["Messing/Gold", "Eisen", "Haut/Knochen", "Holz"]}
+]
