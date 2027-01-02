@@ -133,7 +133,7 @@ using (log)
         drive = HiddenDrive.For(options, Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData));
         if (drive is not null)
         {
-            Directory.CreateDirectory(drive.Folder);
+            PhotoFolder.EnsureWritable(drive.Folder);
             log?.Info($"Hidden drive: nothing on screen, no sound; settings, logs and progress in '{drive.Folder}'.");
         }
 
@@ -168,6 +168,9 @@ using (log)
                     PhotoFolder.EnsureEmpty(folder);
                 }
 
+                // A folder nothing can be written into stops here, before the window opens (issue #231).
+                PhotoFolder.EnsureWritable(folder);
+
                 var compare = photo == LaunchOptions.ComparePhotos;
                 var scenes = photo == LaunchOptions.AllPhotos ? PhotoScenes.All
                     : compare ? PhotoScenes.LookComparison
@@ -201,6 +204,14 @@ using (log)
                 var folder = Path.GetFullPath(options.PhotoFolder ?? Path.Combine(
                     Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "SilverAndAsh", "clips"));
                 IReadOnlyList<MotionScene> clips = clip == LaunchOptions.AllPhotos ? MotionScenes.All : [MotionScenes.Find(clip)!];
+
+                // Before the window opens (issue #231): the folder, and in it the folder of every scene (PhotoRunner.FilmClips).
+                PhotoFolder.EnsureWritable(folder);
+                foreach (var scene in clips)
+                {
+                    PhotoFolder.EnsureWritable(Path.Combine(folder, scene.Name));
+                }
+
                 photos = new PhotoRequest(
                     [], folder, RoomTemplateParser.LoadAll(Path.Combine(AppContext.BaseDirectory, "assets", "rooms")), Compare: false)
                 {

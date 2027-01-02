@@ -118,7 +118,7 @@ public sealed partial record LaunchOptions(
         ArgumentNullException.ThrowIfNull(args);
         (args, var room) = RoomOptions.Extract(args);
         (args, var course) = CourseOptions.Extract(args);
-        var state = new ParseState();
+        var state = new ParseState { HasRoom = room is not null };
 
         for (var i = 0; i < args.Count; i++)
         {
@@ -182,6 +182,8 @@ public sealed partial record LaunchOptions(
         public bool ClipTimes { get; set; }
 
         public bool LevelOrSeed { get; set; }
+
+        public bool HasRoom { get; init; }
     }
 
     /// <summary>
@@ -246,6 +248,10 @@ public sealed partial record LaunchOptions(
             $"'--photo {ComparePhotos}' takes every picture variant; leave out '--look'."),
         new(state => state.ClipTimes && !(state.Hidden && TakesPictures(state.Clip)),
             "'--clip-times' only goes with '--clip <scene>' and '--hidden' - a window on screen would wait for the monitor."),
+        // With '--room' the entrance photo uses the seed; RoomOptions checks what goes with a room.
+        new(state => !state.HasRoom && state.Photo != RoomOptions.EntrancePhoto && (state.LevelOrSeed || state.Give.Count > 0)
+                && (state.Photo is not null || state.Clip is not null || state.Bench is not null),
+            "'--photo', '--clip' and '--bench' build their own scenes; '--level', '--seed' and '--give' do nothing there - leave them out."),
     ];
 
     /// <summary>True for a drive with an input script in a hidden window (see <see cref="HiddenDrive"/>).</summary>
