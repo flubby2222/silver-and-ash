@@ -49,7 +49,7 @@ Neue Einträge kommen zuerst unter **Unveröffentlicht**. Beim Release wird dara
 - **Armbrust-Skelett: jeder Knochen beweglich (#1537):** Das Modell hat statt fünf starrer Teile 27 Knoten mit Drehpunkt (Schädel, Kiefer, Arme, Beine, Armbrust, Sehne und mehr), damit es laufen, spannen und zerfallen kann. Ruhe und Ankündigung sind jetzt zwei Haltungen desselben Modells; `crossbow_skeleton_announce.glb` entfällt. Im Musterraum sieht es aus wie vorher.
 
 ### Behoben
-- **Staub brechender Wände (#1893):** Der Staub einer brechenden Wand beginnt jetzt bei jeder Wand sofort und verdeckt nie mehr als etwa zwei Drittel der Brocken dahinter. Vorher hing beides vom Zufall der Wandnummer ab.
+- **Staub brechender Wände (#1893):** Der Staub einer brechenden Wand beginnt jetzt bei jeder Wand sofort und verdeckt die Brocken dahinter deutlich weniger. Vorher hing beides vom Zufall der Wandnummer ab, und bei einzelnen Wänden verschwanden die Brocken fast ganz im Staub.
 - **Pause hält alles an (#1851):** Im Pausenmenü stehen Bild und Klang der Welt still, auch eine Truhe mitten in der Enthüllung, und gehen nach „Resume“ genau dort weiter.
 - **Beute unter einer herabgefallenen Kiste (#1856):** Kommt eine Kiste dort herunter, wo Silber, Blutfläschchen, Munition oder eine Waffe liegt, liegt die Beute jetzt oben auf ihr statt unerreichbar darunter.
 - **Jägerstiefel und Holster als Beute (#1792):** Die Zehenkappe flimmert beim Drehen nicht mehr, der Absatz sitzt an der Sohle, und am Holster klafft kein Spalt mehr.

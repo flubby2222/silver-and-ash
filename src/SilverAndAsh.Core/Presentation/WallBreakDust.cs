@@ -36,8 +36,9 @@ public static class WallBreakDust
     /// The seeds of the arrangements a cloud can have (where and when its puffs start, how they drift); a wall's number
     /// picks one. Left to chance, the puffs of some walls lay in one heap that hid up to 90 % of what was behind it, and
     /// about half the clouds started some ticks after the break. These are picked by measuring: the first puff comes in
-    /// the tick of the break, and the thickest part hides 50 to 65 %, seen from any of the four sides, 1.5 to 3 m away
-    /// and up to 1 m to the side (issue #1893). Whoever changes how a puff looks or moves has to pick anew.
+    /// the tick of the break, and the thickest part hides 50 to 65 % at the places the tests look from (standing, on all
+    /// four sides, 1.5 to 3 m away). Between and beyond them it can be more: up to 71 % standing, 78 % crouched (issue
+    /// #1893). Whoever changes how a puff looks or moves has to pick anew.
     /// </summary>
     public static IReadOnlyList<int> Arrangements { get; } =
         [4535, 7189, 6787, 4675, 6600, 29629, 28420, 11859, 24962, 12230, 14116, 22988, 29615, 8281, 18343, 19025];
