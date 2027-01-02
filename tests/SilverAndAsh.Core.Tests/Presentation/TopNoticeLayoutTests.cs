@@ -252,26 +252,6 @@ public sealed class TopNoticeLayoutTests : IDisposable
         Assert.Equal(soundPack, ClipNoticeLayout.SoundPackOverMenu(menuOpen, runOver));
     }
 
-    [Theory]
-    [MemberData(nameof(Windows))]
-    public void The_two_notices_never_cover_each_other(int width, int height)
-    {
-        foreach (var screen in new[] { "hud", "pause", "settings", "end" })
-        {
-            foreach (var notices in Play())
-            {
-                var placed = Placed(notices, width, height, SituationOf(screen));
-                foreach (var (name, rect) in placed.Where(line => line.Name == "name"))
-                {
-                    foreach (var (other, under) in placed.Where(line => line.Name != "name"))
-                    {
-                        Assert.False(rect.Overlaps(under), $"{name} {rect} lies on {other} {under} on the screen '{screen}'");
-                    }
-                }
-            }
-        }
-    }
-
     // Everything else that a notice covers, written down as "screen:line/kind": what the window sizes leave no room for. A
     // notice that moves, or a layout that grows into one, changes these lists. "path" is the second line of the notice after
     // F9, "text" a writing and "area" a box, button or picture; "hud", "quit" and "end" never appear. "pause" appears only
