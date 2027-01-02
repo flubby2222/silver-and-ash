@@ -8,26 +8,30 @@ using Xunit.Abstractions;
 
 namespace SilverAndAsh.Core.Tests.Gameplay;
 
+// For the two classes in the middle of this file. Inside the namespace, so that Balance and LevelZero mean these fields
+// and not the types of Core with the same names.
+using static SilverAndAsh.Core.Tests.Gameplay.EnemyMinimumDistanceTests;
+
 /// <summary>
 /// Issue #987: no enemy comes out nearer than <see cref="DifficultyBalance.PlayerDistance"/> to ANY player. The earlier
 /// tests (issue #445) put the player by hand on an enemy's start cell; here the player really walks in through a door
 /// of every combat room, tick by tick, and the distance of every enemy is measured in the tick it is out (before, the
 /// distance held only in the tick the room sealed: whoever kept running in was in front of it when it came out).
 /// </summary>
-public class EnemyMinimumDistanceTests(ITestOutputHelper output)
+public partial class EnemyMinimumDistanceTests(ITestOutputHelper output)
 {
     private const int Seeds = 100;
 
-    private static readonly LevelZero LevelZero = new(RoomTemplateParser.LoadAll(RepositoryFiles.Find("assets/rooms")));
+    internal static readonly LevelZero LevelZero = new(RoomTemplateParser.LoadAll(RepositoryFiles.Find("assets/rooms")));
 
-    private static readonly Balance Balance = Balance.Default;
+    internal static readonly Balance Balance = Balance.Default;
 
-    private static (int X, int Z) Cell(Vector3 position) => Level.ToGrid(position.X, position.Z);
+    internal static (int X, int Z) Cell(Vector3 position) => Level.ToGrid(position.X, position.Z);
 
-    private static float FlatMetres(Vector3 a, Vector3 b) => Vector2.Distance(new Vector2(a.X, a.Z), new Vector2(b.X, b.Z));
+    internal static float FlatMetres(Vector3 a, Vector3 b) => Vector2.Distance(new Vector2(a.X, a.Z), new Vector2(b.X, b.Z));
 
     /// <summary>One way into a room: the cell in front of the door outside, and the direction in (a unit step).</summary>
-    private static IEnumerable<((int X, int Z) Outside, (int X, int Z) Step, LevelDoor Door)> Entrances(GeneratedLevel generated, PlacedRoom room)
+    internal static IEnumerable<((int X, int Z) Outside, (int X, int Z) Step, LevelDoor Door)> Entrances(GeneratedLevel generated, PlacedRoom room)
     {
         var floor = room.FloorCells.ToHashSet();
         foreach (var door in generated.Doors.Where(door => (door.RoomA == room.Index || door.RoomB == room.Index) && door.Kind == DoorKind.Normal))
@@ -44,7 +48,7 @@ public class EnemyMinimumDistanceTests(ITestOutputHelper output)
         }
     }
 
-    private static GameWorld WorldAt(GeneratedLevel generated, int seed, (int X, int Z) start, Balance balance)
+    internal static GameWorld WorldAt(GeneratedLevel generated, int seed, (int X, int Z) start, Balance balance)
     {
         var level = generated.Level;
         var cells = new Cell[level.Width, level.Depth];
@@ -76,14 +80,14 @@ public class EnemyMinimumDistanceTests(ITestOutputHelper output)
     // Where an enemy stands, seen from above.
     private static Vector2 Flat(IEnemy enemy) => new(enemy.Body.Position.X, enemy.Body.Position.Z);
 
-    private static IEnumerable<IEnemy> InRoom(GameWorld world, RoomState room) =>
+    internal static IEnumerable<IEnemy> InRoom(GameWorld world, RoomState room) =>
         world.Enemies.Where(enemy => room.Cells.Contains(Cell(enemy.Body.Position)));
 
     /// <summary>
     /// Walks a player in through the entrance; returns the world in the tick the room sealed, or null. With
     /// <paramref name="jumpInBoots"/> the player wears Hunter's Boots and jumps once, behind the doorway.
     /// </summary>
-    private static GameWorld? WalkIn(
+    internal static GameWorld? WalkIn(
         GeneratedLevel generated, int seed, PlacedRoom plan, ((int X, int Z) Outside, (int X, int Z) Step, LevelDoor Door) way, Balance balance,
         bool jumpInBoots = false)
     {
@@ -121,7 +125,7 @@ public class EnemyMinimumDistanceTests(ITestOutputHelper output)
     private static readonly int EmergeTicks = SimulationClock.SecondsToTicks(Balance.Difficulty.EmergeTime);
 
     // Time enough to notice an enemy that starts coming out anew again and again.
-    private static readonly int Window = 10 * EmergeTicks;
+    internal static readonly int Window = 10 * EmergeTicks;
 
     // Time by which every enemy must be out: one emerge time (nobody gives way while coming out, issue #1573).
     private static readonly int OutByTick = EmergeTicks;
@@ -157,7 +161,7 @@ public class EnemyMinimumDistanceTests(ITestOutputHelper output)
         CellsOutOfReach(world, room, enemies).Any();
 
     // The cells left in the tick the room sealed: free, clear of the doors, and out of this player's reach.
-    private static IEnumerable<(int X, int Z)> CellsOutOfReach(GameWorld world, RoomState room, IReadOnlyList<IEnemy> enemies)
+    internal static IEnumerable<(int X, int Z)> CellsOutOfReach(GameWorld world, RoomState room, IReadOnlyList<IEnemy> enemies)
     {
         var needed = Balance.Difficulty.PlayerDistance + EmergenceTests.ReachWhileEmerging(world.Player);
         var doors = room.DoorIds.SelectMany(id => world.Doors[id].Cells).ToList();
@@ -482,6 +486,13 @@ public class EnemyMinimumDistanceTests(ITestOutputHelper output)
         Assert.True(run.Late.Count == 0, $"{style}: {run.Late.Count} enemies late: {string.Join(" | ", run.Late.Take(3))}");
     }
 
+}
+
+// The two long tests that need none of the shared runs, each in a class of its own: xUnit runs the tests of one class one
+// after the other, so there they waited for the runs of the class above, the longest of the suite (issue #1161). Siblings
+// and not nested classes: tools/test-aenderungen.ps1 only sees the methods of classes on the outermost level.
+public class EnemyMinimumDistanceOutOfReachTests(ITestOutputHelper output)
+{
     [Fact]
     public void An_enemy_placed_out_of_reach_comes_out_on_the_nearest_cell_that_fits()
     {
@@ -537,7 +548,10 @@ public class EnemyMinimumDistanceTests(ITestOutputHelper output)
         // The case really happens: there was a choice between a nearer and a farther cell.
         Assert.True(couldBeFarther > 100, $"Only {couldBeFarther} of {placed} enemies had a choice.");
     }
+}
 
+public class EnemyMinimumDistanceInTheWayTests
+{
     [Fact]
     public void No_enemy_in_the_way_of_a_walking_player_changes_place_while_it_comes_out()
     {
@@ -577,6 +591,10 @@ public class EnemyMinimumDistanceTests(ITestOutputHelper output)
         Assert.True(all > 500, $"Only {all} enemies came out.");
         Assert.True(moved == 0, $"{moved} of {all} enemies changed place while they came out.");
     }
+}
+
+public partial class EnemyMinimumDistanceTests
+{
 
     [Theory]
     [InlineData(Style.Walk)]
