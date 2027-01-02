@@ -333,7 +333,8 @@ internal sealed class MissingCoreMember(string member)
     : Exception($"{member} is not in SilverAndAsh.Core any more - update tools/SilverAndAsh.BotRun/Play.cs (CoreInternals).");
 
 /// <summary>
-/// The internal members of the core the bot needs (placing the player, giving him keys, placing an enemy). The bot
+/// The internal members of the core the bot needs (placing the player, giving him keys, placing an enemy, what the
+/// player stood on last). The bot
 /// reaches them by reflection instead of opening the core (no InternalsVisibleTo for a tool); a renamed member stops the
 /// run at once.
 /// </summary>
@@ -348,6 +349,12 @@ internal static class CoreInternals
     // The one list of every kind of enemy (issue #572): one internal interface for ghoul, bat and Gorm.
     private static readonly MethodInfo? PlaceEnemy = typeof(Player).Assembly
         .GetType("SilverAndAsh.Core.Gameplay.IEnemy")?.GetMethod("PlaceAt", [typeof(Vector3)]);
+
+    // Height of the surface the player stands on, or has jumped or fallen off (issue #1780).
+    private static readonly PropertyInfo? Stood = typeof(Player).GetProperty("LastStoodAt", Any);
+
+    public static float LastStoodAt(Player player) =>
+        (float)(Stood ?? throw new MissingCoreMember("Player.LastStoodAt")).GetValue(player)!;
 
     public static void PlaceAt(Player player, Vector3 feet) =>
         (Place ?? throw new MissingCoreMember("Player.PlaceAt(Vector3)")).Invoke(player, [feet]);

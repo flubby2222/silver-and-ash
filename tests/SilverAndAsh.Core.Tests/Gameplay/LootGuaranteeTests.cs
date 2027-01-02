@@ -49,8 +49,8 @@ public class LootGuaranteeTests
     {
         // The first seeds are the shared ones (issue #1620), the rest are played here.
         var runs = DefaultLootRuns.Runs(DefaultLootRuns.Seeds)
-            .Concat(LootReport.Run(Templates, Balance.Default, DefaultLootRuns.Seeds + 1, 1000))
-            .Concat(NamedSeeds.SelectMany(seed => LootReport.Run(Templates, Balance.Default, seed, seed)))
+            .Concat(LootReport.Run(Templates, Balance.Default, DefaultLootRuns.Seeds + 1, 1000, withPropsAndWell: false))
+            .Concat(NamedSeeds.SelectMany(seed => LootReport.Run(Templates, Balance.Default, seed, seed, withPropsAndWell: false)))
             .ToList();
 
         Assert.Equal(1000 + NamedSeeds.Length, runs.Count);
@@ -73,7 +73,7 @@ public class LootGuaranteeTests
         };
         foreach (var seed in NamedSeeds)
         {
-            var run = LootReport.Run(Templates, noTreasureChests, seed, seed).Single();
+            var run = LootReport.Run(Templates, noTreasureChests, seed, seed, withPropsAndWell: false).Single();
 
             var fromGorm = run.Pieces.Where(piece => piece.Source == LootReport.Gorm).ToList();
             Assert.Equal(2, fromGorm.Count);
@@ -117,7 +117,7 @@ public class LootGuaranteeTests
     [Fact]
     public void The_same_seed_gives_the_same_loot()
     {
-        var again = LootReport.Run(Templates, Balance.Default, 1, 60);
+        var again = LootReport.Run(Templates, Balance.Default, 1, 60, withPropsAndWell: false);
 
         Assert.Equal(Runs.Value.Take(60).SelectMany(run => run.Pieces), again.SelectMany(run => run.Pieces));
     }

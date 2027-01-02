@@ -176,6 +176,88 @@ public class LevelRunTableTests
         Assert.Equal(here, Play.Cell(fromHere!.Value));
     }
 
+    // Farther off, the cell behind a door with a way round can be the nearer one as the crow flies: it is not taken all
+    // the same (issue #708, the other half of the fix for seed 106).
+    [Fact]
+    public void TheCellBeforeADoor_IsNeverOneOfTheRoomBehind_EvenWhereThatIsNearer()
+    {
+        var (world, door, here, there) = DoorWithAWayRound(106);
+        var play = new Play(world, new Report(holdLines: true), "door");
+        var fight = new FightBot(play, WeaponKind.SilverBlade, Values);
+        var roomThere = RoomAt(world, there);
+        var spot = NearerTo(world, door, there, here, roomThere);
+        play.PlaceAt(spot);
+
+        var found = fight.CellBefore(door, roomThere);
+
+        Assert.True(Play.Distance(spot, Centre(world, there)) < Play.Distance(spot, Centre(world, here)));
+        Assert.Equal(here, Play.Cell(found!.Value));
+    }
+
+    // Without a room behind named, as on the way to Gorm: the nearer side.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void TheNearSideOfADoor_IsTheCellNearestToTheBot(bool fromHere)
+    {
+        var (world, door, here, there) = DoorWithAWayRound(106);
+        var play = new Play(world, new Report(holdLines: true), "door");
+        var fight = new FightBot(play, WeaponKind.SilverBlade, Values);
+        var side = fromHere ? here : there;
+        play.PlaceAt(Centre(world, side));
+
+        Assert.Equal(side, Play.Cell(fight.NearSide(door)!.Value));
+    }
+
+    // With every door closed nothing leads round this one: the cell on its other side is no place to walk to.
+    [Fact]
+    public void TheNearSideOfADoor_IsNeverACellThatCannotBeWalkedTo()
+    {
+        var (_, open, here, there) = DoorWithAWayRound(106);
+        var world = Zero.NewRun(106, Values);
+        var play = new Play(world, new Report(holdLines: true), "door");
+        var fight = new FightBot(play, WeaponKind.SilverBlade, Values);
+        play.PlaceAt(Centre(world, there));
+        Assert.Null(Pathfinder.FindPath(world.Level, there, here));
+
+        var found = fight.NearSide(world.Doors[open.Id], behind: RoomAt(world, there));
+
+        Assert.Null(found);
+    }
+
+    // What the run bot says about itself in the first line of its output (issue #708).
+    [Fact]
+    public void TheNote_NamesThatTheBotTurnsAtOnce_AndThatTheImmortalGetsNoHealthBoon()
+    {
+        Assert.Contains("turns its view to its target at once, not through the input", RunMode.ReadingNote, StringComparison.Ordinal);
+        Assert.Contains("is never offered the boon Health", RunMode.ReadingNote, StringComparison.Ordinal);
+    }
+
+    // The second of these, from the rules of the game: over many level ups, Health is among the offers of a mortal player
+    // only.
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, true)]
+    public void TheBoonHealth_IsOfferedToAMortalPlayerOnly(bool mortal, bool offered)
+    {
+        var balance = new RunSettings(Balance.Default) { Mortal = mortal }.World;
+        var level = LevelParser.Parse("#####\n#.P.#\n#####");
+        var seen = false;
+        for (var seed = 1; seed <= 20; seed++)
+        {
+            var player = new GameWorld(level, seed, balance).Player;
+            player.AddExperience(1_000, []);
+            Assert.True(player.PendingBoons > 0);
+            while (player.PendingBoons > 0)
+            {
+                seen |= player.CurrentOffer.Contains(Boon.Health);
+                Assert.True(player.Choose(player.CurrentOffer[0], []));
+            }
+        }
+
+        Assert.Equal(offered, seen);
+    }
+
     // Seed 121: from off the corner of this secret wall the blade went past it, for as long as the bot tried.
     [Fact]
     public void ASecretWall_FallsWhenStruckFromOffItsCorner()
@@ -273,6 +355,18 @@ public class LevelRunTableTests
 
         throw new InvalidOperationException($"seed {seed} has no door with a way round it");
     }
+
+    private static Vector3 Centre(GameWorld world, (int X, int Z) cell) => world.Level.CellCenter(cell.X, cell.Z);
+
+    // A spot outside the room behind, with a way to both cells, nearer to <paramref name="behind"/> than to <paramref name="near"/>.
+    private static Vector3 NearerTo(GameWorld world, Door door, (int X, int Z) behind, (int X, int Z) near, RoomState room) =>
+        world.Rooms.Where(each => each.Index != room.Index).SelectMany(each => each.Cells)
+            .Where(cell => !world.Level[cell.X, cell.Z].IsSolid && !door.Cells.Contains(cell)
+                && Play.Distance(Centre(world, cell), Centre(world, behind)) + 0.5f < Play.Distance(Centre(world, cell), Centre(world, near))
+                && Pathfinder.FindPath(world.Level, cell, behind) is not null
+                && Pathfinder.FindPath(world.Level, cell, near) is not null)
+            .Select(cell => (Vector3?)Centre(world, cell))
+            .FirstOrDefault() ?? throw new InvalidOperationException("no spot nearer to the cell behind the door");
 
     private static RoomState RoomAt(GameWorld world, (int X, int Z) cell) => world.Rooms.Single(room => room.Cells.Contains(cell));
 

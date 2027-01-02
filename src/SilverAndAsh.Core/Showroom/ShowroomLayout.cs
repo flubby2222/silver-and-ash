@@ -141,15 +141,27 @@ public sealed partial class ShowroomLayout
     /// <exception cref="ArgumentException">
     /// If the list has more than one Gorm (a world has at most one) or a piece no entry of <see cref="Placers"/> takes.
     /// </exception>
-    public static ShowroomLayout Build(IReadOnlyList<ShowroomPiece>? pieces = null)
+    /// <exception cref="ArgumentOutOfRangeException">If it has an enemy no entry of <see cref="EnemyKinds"/> takes.</exception>
+    public static ShowroomLayout Build(IReadOnlyList<ShowroomPiece>? pieces = null) => Build(pieces ?? ShowroomPieces.All, Fixtures, []);
+
+    /// <summary>
+    /// For tests (issue #748): the showroom of all pieces with the building blocks in reverse order and with
+    /// <paramref name="standing"/> niches already up before the first of them. A block must neither need another one to
+    /// have run nor take what another put up for its own.
+    /// </summary>
+    internal static ShowroomLayout BuildOutOfOrder(params ExhibitWallNiche[] standing) =>
+        Build(ShowroomPieces.All, Enumerable.Reverse(Fixtures), standing);
+
+    private static ShowroomLayout Build(
+        IReadOnlyList<ShowroomPiece> pieces, IEnumerable<Action<Draft>> fixtures, IReadOnlyList<ExhibitWallNiche> standing)
     {
-        pieces ??= ShowroomPieces.All;
         if (pieces.OfType<EnemyPiece>().Count(piece => piece.Enemy == ShowroomEnemy.Gorm) > 1)
         {
             throw new ArgumentException("The showroom can show at most one Gorm.", nameof(pieces));
         }
 
         var draft = new Draft(pieces);
+        draft.Niches.AddRange(standing);
         draft.CarveSections();
         draft.CarvePassages();
         draft.PlaceWallPieces();
@@ -161,7 +173,7 @@ public sealed partial class ShowroomLayout
         }
 
         draft.LayKeys();
-        foreach (var fixture in Fixtures)
+        foreach (var fixture in fixtures)
         {
             fixture(draft);
         }
@@ -197,7 +209,8 @@ public sealed partial class ShowroomLayout
     /// <summary>
     /// The building blocks of the showroom beyond its pieces, in the order they add their exhibits and labels: the labels
     /// of the parts, wall pillars, ceiling arches, wall niches, portcullises, exhibit doors, deep niches, the hall's columns and the
-    /// breaking column. A new building block is one more entry here.
+    /// breaking column. A new building block is one more entry here. It adds to the draft's lists and labels only what it
+    /// adds itself, so the order says nothing but the order of those lines (issue #748).
     /// </summary>
     private static readonly Action<Draft>[] Fixtures =
     [
@@ -214,7 +227,8 @@ public sealed partial class ShowroomLayout
 
     /// <summary>
     /// Kind of enemy -> its slot in the level (ghouls, bats, bosses) and the height of its label. An enemy missing here
-    /// stands as the last one, the boss.
+    /// is refused (issue #748). The crossbow skeleton and the crypt warden are no enemies of the level but figures with
+    /// pieces and placers of their own.
     /// </summary>
     private static readonly (ShowroomEnemy Enemy, int Slot, float LabelHeight)[] EnemyKinds =
     [
@@ -233,7 +247,7 @@ public sealed partial class ShowroomLayout
             }
         }
 
-        return EnemyKinds[^1];
+        throw new ArgumentOutOfRangeException(nameof(enemy), enemy, "EnemyKinds has no entry for this enemy, so the showroom has no place for it.");
     }
 
     // The entry of Placers for pieces of kind T: `place` adds it to the draft and gives the height of its label above its cell.
@@ -269,32 +283,36 @@ public sealed partial class ShowroomLayout
 
     private static void AddWallPillars(Draft draft)
     {
-        draft.Pillars = WallPillars(draft.Level, draft.Sections, draft.WallPieces.Count(piece => PartOf(piece.Kind) == ShowroomPart.Corridor), draft.Doors);
-        draft.Labels.AddRange(PillarLabels(draft.Sections, draft.Pillars));
+        var pillars = WallPillars(draft.Level, draft.Sections, draft.WallPieces.Count(piece => PartOf(piece.Kind) == ShowroomPart.Corridor), draft.Doors);
+        draft.Pillars.AddRange(pillars);
+        draft.Labels.AddRange(PillarLabels(draft.Sections, pillars));
     }
 
     private static void AddCeilingArches(Draft draft)
     {
-        draft.Arches = CeilingArches(draft.Level, draft.Sections);
+        draft.Arches.AddRange(CeilingArches(draft.Level, draft.Sections));
         draft.Labels.AddRange(draft.Sections.Select(section => new ShowroomLabel(ArchLabel, draft.Above(section.RoomX - 1, section.ArchCorridorRow, 2.6f))));
     }
 
     private static void AddWallNiches(Draft draft)
     {
-        draft.Niches.AddRange(WallNiches(draft.Level, draft.Sections));
-        draft.Labels.AddRange(NicheLabels(draft.Niches));
+        var niches = WallNiches(draft.Level, draft.Sections);
+        draft.Niches.AddRange(niches);
+        draft.Labels.AddRange(NicheLabels(niches));
     }
 
     private static void AddPortcullises(Draft draft)
     {
-        draft.Portcullises = Portcullises(draft.Level, draft.Sections);
-        draft.Labels.AddRange(PortcullisLabels(draft.Portcullises));
+        var portcullises = Portcullises(draft.Level, draft.Sections);
+        draft.Portcullises.AddRange(portcullises);
+        draft.Labels.AddRange(PortcullisLabels(portcullises));
     }
 
     private static void AddExhibitDoors(Draft draft)
     {
-        draft.ExhibitDoors = ExhibitDoors(draft.Level, draft.Sections);
-        draft.Labels.AddRange(draft.ExhibitDoors.Select(door => LintelLabel(ExhibitDoorLabel(door.Kind), door.X, door.Z)));
+        var doors = ExhibitDoors(draft.Level, draft.Sections);
+        draft.ExhibitDoors.AddRange(doors);
+        draft.Labels.AddRange(doors.Select(door => LintelLabel(ExhibitDoorLabel(door.Kind), door.X, door.Z)));
     }
 
     // The deep niches join the flat ones and cut their holes into the level's walls.
@@ -315,8 +333,9 @@ public sealed partial class ShowroomLayout
 
     private static void AddBreakingColumns(Draft draft)
     {
-        draft.Columns = BreakingColumns(draft.Bottom);
-        draft.Labels.AddRange(draft.Columns.Select(BreakingColumnLabel));
+        var columns = BreakingColumns(draft.Bottom);
+        draft.Columns.AddRange(columns);
+        draft.Labels.AddRange(columns.Select(BreakingColumnLabel));
     }
 
     // The column hall (issue #539): south of the passage along the bottom of the band and open to it along its whole

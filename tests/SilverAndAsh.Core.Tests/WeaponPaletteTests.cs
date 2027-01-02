@@ -35,8 +35,6 @@ public class WeaponPaletteTests
     // its texture keeps the rule.
     private static readonly Dictionary<string, double> NotYet = new()
     {
-        ["pistol.glb"] = 11.5,
-        ["pistol_drop.glb"] = 11.5,
         ["throwing_knife_hand.glb"] = 100.0, // not drawn any more, waits for the decision in issue #1459
     };
 
@@ -46,8 +44,9 @@ public class WeaponPaletteTests
         ["Pistol"] = 76.4,
     };
 
-    // The colours of assets/palette/waffenpalette.json as the human fixed them on 2026-12-25 ("Alle 3 Ja", issue #1476).
-    // They change only with a new verdict of the human.
+    // The colours of assets/palette/waffenpalette.json as the human fixed them on 2026-12-25 ("Alle 3 Ja", issue #1476),
+    // plus the two tones of the pistol he added on 2026-12-30 ("80: ok", issue #1833). They change only with a new verdict
+    // of the human.
     private static readonly string[] Accepted =
     [
         "Waffe Holz: 2e1f16 3a271b 432d1e 493121 513625 5b3d29 6a4731",
@@ -57,6 +56,7 @@ public class WeaponPaletteTests
         "Waffe Feuerstein: 6e675c 969497 afa592",
         "Waffe Schwarz: 0e0c0e",
         "Klingensilber: 71717c 878994 9799a3 a1a3ad acafbb bbbec9 cbcfdb e4e9f6",
+        "Waffe Brüniert: 3d3a42 443938",
     ];
 
     // The outline round a card picture (HELL in tools/models/kartenbild.py): not a colour of the weapon.
