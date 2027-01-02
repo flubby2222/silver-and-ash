@@ -17,6 +17,7 @@ Aufruf:
     FUGE       [(Modellanfang, erlaubte Spaltbreite im Boden)]        sonst LUFT
     STUETZE    [(Modellanfang, (Abstaende hinter der Kante, in denen die Ecke gestuetzt sein muss))]   sonst (0.04, 0.09)
     VORSTAND   [(Modellanfang, Mindestmass)], freiwillig: Stuetzen am Treppenkopf, die so weit vor die Plattenkante treten
+    OBEN       [(Modellanfang, Hoechstmass)], freiwillig: so weit unter der Ebene darf eine Stuetze am Treppenkopf enden
     STEHT      [(Modellanfang, (Anfaenge moeglicher Traeger,), Mindestanteil)], freiwillig: Pfosten, die etwas ueberstehen duerfen
     HAELT      [(Modellanfang, (Anfaenge dessen, was es selbst beruehren muss,))], freiwillig: Stuetzen, neben denen noch etwas traegt
 Pruefungen, alle an den ausgegebenen .glb gemessen (Zahlen in Metern):
@@ -31,8 +32,8 @@ Pruefungen, alle an den ausgegebenen .glb gemessen (Zahlen in Metern):
     HAELT      eine Stuetze beruehrt die Last selbst, auch wenn ein Nachbar dieselbe Stelle mittraegt
     SPALT      zwischen einem Teil aus ANWAND und der naechsten Aussenwand bleibt kein Streifen schmaler als 1,5 m
     KOPF       Boden laeuft von der letzten Stufe auf die Ebene ohne Spalt und Versatz; unter der freien Plattenecke liegt eine Stuetze
-               an und tritt so weit vor die Kante wie in VORSTAND; der Handlauf der Treppe endet so hoch, wie der auf der Ebene
-               weiterlaeuft
+               an, tritt so weit vor die Kante wie in VORSTAND und reicht so hoch wie in OBEN; der Handlauf der Treppe endet so hoch,
+               wie der auf der Ebene weiterlaeuft
 `~szene:Modellanfang[,Modellanfang...]` misst die LICHTE HOEHE unter diesen Teilen (Raster 5 cm, ohne Saeulen und Treppen daneben).
 `=modell` statt einer Szene misst den DURCHBLICK eines Gelaenders (Anteil freier Strahlen, auch fuer 8 cm dicke Geschosse).
 Ende: ERGEBNIS in Ordnung | n Fehler (Exit-Code 1). --gegenprobe verschiebt nacheinander Teile und erwartet dafuer Fehler;
@@ -318,14 +319,21 @@ def treppenkopf(modul, szene, teile, platte=0.25):
             laeufe = [_von_oben(alles, m, hoch + 1.6, z + 0.12), _von_oben(alles, m - innen_ * 0.4, hoch + 1.6, z - 0.25)]
             zeilen.append("Treppenkopf (%g, %g): Spalt im Boden %.4f, Versatz %.4f, Luft unter der freien Ecke %.3f, Handlauf %.3f und %.3f"
                           % (x, z, offen, versatz, luft, *laeufe))
+            def am_kopf(name):
+                return [t for t in teile if t.name.startswith(name) and abs(t.ort[0] - x) < 0.5 and abs(t.ort[2] - z) < 0.5]
+
             for name, mindestens in getattr(modul, "VORSTAND", ()):
-                for t in teile:
-                    if not (t.name.startswith(name) and abs(t.ort[0] - x) < 0.5 and abs(t.ort[2] - z) < 0.5):
-                        continue
+                for t in am_kopf(name):
                     vor = t.hi[2] - z
                     zeilen.append("Treppenkopf (%g, %g): %s steht %.4f vor der Plattenkante" % (x, z, t.name, vor))
                     if vor < mindestens - LUFT / 10:
                         fehler.append("%s: %s steht nur %.4f vor der Plattenkante (verlangt %.4f)" % (wo, t, vor, mindestens))
+            for name, hoechstens in getattr(modul, "OBEN", ()):
+                for t in am_kopf(name):
+                    tiefer = hoch - t.hi[1]
+                    zeilen.append("Treppenkopf (%g, %g): %s endet %.4f unter der Ebene" % (x, z, t.name, tiefer))
+                    if tiefer > hoechstens:
+                        fehler.append("%s: %s endet %.4f unter der Ebene (erlaubt %.4f)" % (wo, t, tiefer, hoechstens))
             if offen > fuge + schritt:
                 fehler.append("%s: Spalt von %.3f im Boden" % (wo, offen))
             if versatz > 0.002:

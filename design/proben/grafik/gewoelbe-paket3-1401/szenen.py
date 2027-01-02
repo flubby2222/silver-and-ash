@@ -148,6 +148,9 @@ STUETZE = [("empore_holz", (0.2, 0.3))]             # der Kopfpfosten steht unte
 # Die Saeule am Treppenkopf tritt 0,1875 vor die Plattenkante. Sitzt sie tiefer unter der Empore, merken KOPF, HAELT und TIEFE
 # davon bis 6 cm nichts (Issue #1454), darum das eigene Mass mit 1 cm Spiel
 VORSTAND = [("treppenkopf_saeule", 0.1775)]
+# Ihr Kopf endet 1/64 unter dem Boden. Im Holz-Unterzug liegt der Balken im Kapitell: Eine 30 cm zu tief sitzende Saeule beruehrt
+# ihn noch (HAELT) und bleibt in der erlaubten TIEFE
+OBEN = [("treppenkopf_saeule", 0.02)]
 HAELT = [("treppenkopf_", ("empore",))]           # in raum8 traegt der Gurtbogen dieselbe Ecke mit, KOPF allein merkt eine zu kurze Saeule dort nicht
 ANWAND = ("treppe_",)                               # stehen buendig an der Aussenwand (Urteil zu Runde 1: rund 1 m Streifen)
 # Kaempferblock und Kragstein stecken 0,23 m in der Platte und reichen 0,3 m hinter die Ecke: Erst wenn sie weiter wegruecken, traegt nichts mehr
