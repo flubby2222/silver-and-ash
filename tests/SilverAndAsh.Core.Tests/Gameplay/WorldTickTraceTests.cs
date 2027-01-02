@@ -73,9 +73,14 @@ public class WorldTickTraceTests
     // Changed on purpose in #1797 (seen once #1028 was merged in): the combo's tiers begin at 3, 6 and 10 hits instead of
     // 5, 10 and 15 and give damage as shipped. With the tiers at 5, 10 and 15 and experience for them the trace gives the
     // checksum from before (4D2B380E...), byte for byte, see With_the_combo_from_before_the_trace_is_the_one_from_before_it.
-    private const string HallChecksum = "03842CB0B231E977B495FC2696D50689B18B405FDE3455B22AB2311D01211678";
+    // Changed on purpose in #1816: ghouls after one player part and come from different sides (surround in balance.json). With
+    // surround.angle and attackTurns.waitSlack at 0 seed 505 gives the checksum from before (03842CB0...), byte for byte, see
+    // Without_the_ghouls_spreading_round_a_player_the_trace_is_the_one_from_before_it. With them parting no ghoul dies with
+    // seed 505 any more; 509 is the next seed that reaches every phase again. Measured with #1797 merged in: seed 509 gives
+    // the same checksum with the combo as without it.
+    private const string HallChecksum = "459386B238A51FC8FD0205AC75B0C46B8D96D4A9A38F688C4011B2EC7ECA5F98";
 
-    private const int Seed = 505;
+    private const int Seed = 509;
 
     [Fact]
     public void A_bot_run_in_a_hall_full_of_enemies_gives_the_same_trace_as_before()
@@ -89,14 +94,30 @@ public class WorldTickTraceTests
     public void Without_the_turns_of_attacks_the_trace_is_the_one_from_before_them()
     {
         // The proof named above (#1403): only the rule itself changed the trace, nothing beside it.
-        var noTurns = Balance.Default with { AttackTurns = Balance.Default.AttackTurns with { Gap = 0f, BehindDelay = 0f } };
+        // Since #1816 the ghouls spread round a player as well, which came later: here they do not.
+        var noTurns = NoSurround with { AttackTurns = NoSurround.AttackTurns with { Gap = 0f, BehindDelay = 0f } };
         var trace = HallTrace(499, 3000, cannotDie: true, noTurns) + HallTrace(499, 600, cannotDie: false, noTurns);
 
         Assert.True(Checksum(trace) == "ED25922676BDD1991C0469223D3AD20F5E555568CFCE7946E9685B2033E67286", $"checksum {Checksum(trace)}");
     }
 
-    // Every shot a line without width, as before #1028.
-    private static Balance Lines => Balance.Default with
+    private static readonly Balance NoSurround = Balance.Default with
+    {
+        Surround = Balance.Default.Surround with { Angle = 0f },
+        AttackTurns = Balance.Default.AttackTurns with { WaitSlack = 0f },
+    };
+
+    [Fact]
+    public void Without_the_ghouls_spreading_round_a_player_the_trace_is_the_one_from_before_it()
+    {
+        // The proof named above (#1816): with surround.angle and attackTurns.waitSlack at 0 every ghoul goes its old way, byte for byte.
+        var trace = HallTrace(505, 3000, cannotDie: true, NoSurround) + HallTrace(505, 600, cannotDie: false, NoSurround);
+
+        Assert.True(Checksum(trace) == "03842CB0B231E977B495FC2696D50689B18B405FDE3455B22AB2311D01211678", $"checksum {Checksum(trace)}");
+    }
+
+    // Every shot a line without width, as before #1028. The ghouls that spread (#1816) came later: here they do not.
+    private static Balance Lines => NoSurround with
     {
         ShotWidths = new ShotWidthsBalance { Pistol = new(), Rifle = new(), Blunderbuss = new(), StakeCrossbow = new(), ThrowingKnives = new() },
     };
@@ -115,7 +136,8 @@ public class WorldTickTraceTests
     {
         // The proof named above (#1797): only the combo's earlier tiers and its damage changed the trace, nothing beside
         // them. The tiers at 5, 10 and 15 hits and experience for them is what the combo was before.
-        var former = Balance.Default with
+        // The ghouls that spread round a player (#1816) came later: here they do not.
+        var former = NoSurround with
         {
             Combo = Balance.Default.Combo with { FirstTierHits = 5, SecondTierHits = 10, ThirdTierHits = 15, BonusIsDamage = false },
         };

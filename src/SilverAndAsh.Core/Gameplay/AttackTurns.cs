@@ -39,11 +39,15 @@ internal sealed class AttackTurns
         _keepTicks = Math.Max(1, SimulationClock.SecondsToTicks(values.KeepPlaceTime)); // one that asks in every tick last asked in the one before
         _viewCosine = MathF.Cos(values.ViewHalfAngle * Rad);
         WaitPace = values.WaitPace;
+        WaitSlack = values.WaitSlack;
         WaitSideTicks = SimulationClock.SecondsToTicks(values.WaitSideTime);
     }
 
     /// <summary>How fast an enemy on the floor goes round its target while it waits: this share of its speed.</summary>
     public float WaitPace { get; }
+
+    /// <summary>Metres a ghoul that waits may be pushed out of its reach without walking in again (issue #1816).</summary>
+    public float WaitSlack { get; }
 
     /// <summary>For so many ticks at least it keeps to one side meanwhile, before it turns round.</summary>
     public int WaitSideTicks { get; }

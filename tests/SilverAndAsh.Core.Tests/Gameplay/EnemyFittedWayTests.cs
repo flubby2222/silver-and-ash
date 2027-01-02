@@ -70,6 +70,48 @@ public class EnemyFittedWayTests
     }
 
     [Fact]
+    public void Whether_a_straight_way_is_free_does_not_depend_on_the_way_it_follows()
+    {
+        // On the way that fits it goes past no solid any more (PastSolids): asked with that, the two props in between were gone (issue #1816).
+        var position = WalkUntilFitted();
+        var behindProps = new Vector3(7f, 0f, 5f);
+
+        Assert.True(_gorm.CanGoStraight(_level, position, behindProps));
+        Assert.Equal(behindProps, _gorm.PastSolids(_level, position, behindProps));
+        Assert.False(_gorm.IsFreeWay(_level, _level, position, behindProps));
+        Assert.True(_gorm.IsFreeWay(_level, _level, position, position));
+    }
+
+    [Fact]
+    public void A_straight_way_is_free_only_if_nothing_at_all_is_in_it()
+    {
+        // Three questions, and each of them alone says no somewhere: its usual way leaves the straight line for the corner of a
+        // wall, it goes round a prop, or there is no room to go round one. Asked is one that follows a way that fits.
+        WalkUntilFitted();
+        var another = new EnemySteering(Radius, BodySizes.Gorm.Height, Balance.Default.Player.Gravity, RepathTicks);
+        var corner = LevelParser.Parse("#########\n#.......#\n#.......#\n#.......#\n#...#...#\n#.......#\n#.......#\n#......P#\n#########");
+        var (walls, round, noRoom, free) = (0, 0, 0, 0);
+        foreach (var level in new[] { _level, corner })
+        {
+            for (var (x, z) = (2.5f, 2.5f); z < 15.5f; (x, z) = x < 15.5f ? (x + 0.25f, z) : (2.5f, z + 0.25f))
+            {
+                var to = new Vector3(x, 0f, z);
+                var straight = another.CanGoStraight(level, Start, to);
+                var past = another.PastSolids(level, Start, to) == to;
+                var fits = FittedWay.IsFree(new(level, level, Radius, BodySizes.Gorm.Height, BodySizes.Player.StepHeight), Start, to);
+                walls += !straight && past && fits ? 1 : 0;
+                round += straight && !past && fits ? 1 : 0;
+                noRoom += straight && past && !fits ? 1 : 0;
+                free += straight && past && fits ? 1 : 0;
+
+                Assert.Equal(straight && past && fits, _gorm.IsFreeWay(level, level, Start, to));
+            }
+        }
+
+        Assert.True(walls > 0 && round > 0 && noRoom > 0 && free > 0, $"{walls} walls, {round} round, {noRoom} without room, {free} free");
+    }
+
+    [Fact]
     public void It_keeps_that_way_when_the_next_search_is_due()
     {
         var position = WalkUntilFitted();

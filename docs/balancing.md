@@ -161,6 +161,47 @@ Musterraum, Prüfstrecke und seit #754 auch die Raum-Vorschau (`--room`) schreib
 
 Ergebnis hier eintragen, neueste Runde oben.
 
+### Zwischenschritt – 01.01.2027 (#1816, Ghule kommen von mehreren Seiten, vorläufig)
+
+**Anlass:** Urteil des Menschen aus dem Spieltest: „merkt man nicht wirklich. i guess ein späterer Flanking versuch wäre sinnvoll (landen maist immernoch in einer reihe.“
+
+| Wert (neu) | Stand | Bedeutung |
+|---|---|---|
+| `surround.angle` | 90° | so viel Abstand, vom Spieler aus gesehen, wollen zwei Ghule voneinander; 0 schaltet die Regel ab |
+| `surround.aside` | 60° | höchstens so weit weicht einer vom geraden Weg ab |
+| `surround.straight` | 2 m | die letzten Meter kommen alle geradeaus |
+| `surround.patience` | 2 s | so lange darf einer näher als 4 m sein, ohne in Schlagweite zu kommen; dann kommt er geradeaus |
+| `surround.within` | 14 m | weiter vom Spieler weg weicht keiner aus |
+| `surround.lead` | 0,5 s | so weit zielt ein Ausweichender vor einen laufenden Spieler |
+| `attackTurns.waitSlack` | 0,15 m | so weit dürfen die anderen einen wartenden Ghul aus der Schlagweite schieben, ohne dass er neu anläuft (gegen das Zucken am Rand der Gruppe) |
+
+Kein vorhandener Wert ist geändert. „Vorher“ ist `main` cda62a79 oder derselbe Code mit `surround.angle` und `attackTurns.waitSlack` 0; dann ist die Welt Byte für Byte die alte (`WorldTickTraceTests`). Gemessen vor dem Einmischen der Schadens-Combo (#1797).
+
+**Von wie vielen Seiten** (`dotnet run -c Release tools/ghoul-sides.cs -- --seeds 24`, 15 s je Seed). Seiten: Gruppen mit mindestens 45° Abstand, vom Spieler aus gesehen; in Reihe: Anteil der Ghule, die hinter einem anderen stehen.
+
+| Ort | Spieler | Seiten | in Reihe |
+|---|---|---|---|
+| Halle, 3 Ghule | steht | 2,05 → 2,68 | 13 → 0 % |
+| Halle, 4 Ghule | steht | 2,19 → 3,07 | 20 → 0 % |
+| Halle, 5 Ghule | steht | 2,86 → 3,56 | 16 → 0 % |
+| Halle, 3 / 4 / 5 | weicht zurück, bleibt kurz stehen | 1,27 → 2,11 / 1,37 → 1,78 / 1,24 → 2,28 | 37 → 2 / 38 → 9 / 54 → 6 % |
+| Halle, 3 / 4 / 5 | ändert jede halbe Sekunde die Richtung | 1,17 → 1,54 / 1,15 → 1,59 / 1,13 → 1,54 | 42 → 18 / 54 → 26 / 62 → 35 % |
+| Halle, 3 / 4 / 5 | läuft im Kreis | 1,00 → 1,37 / 1,00 → 1,53 / 1,00 → 1,02 | 50 → 14 / 59 → 21 / 65 → 31 % |
+| vier Kampfräume | steht | 2,49–2,94 → 2,78–3,19 | 9–17 → 3–11 % |
+| vier Kampfräume | weicht zurück, bleibt kurz stehen | 1,37–1,84 → 1,73–1,99 | 24–33 → 12–19 % |
+| vier Kampfräume | ändert jede halbe Sekunde die Richtung | 1,30–1,42 → 1,46–1,64 | 52–54 → 40–46 % |
+| möblierte Halle, 5 Ghule | läuft seitwärts hin und her | 1,16 → 1,31 | 57 → 52 % |
+| möblierte Halle, 5 Ghule | weicht zurück, bleibt kurz stehen | 1,18 → 1,31 | 40 → 30 % |
+| möblierte Halle, 5 Ghule | ändert jede halbe Sekunde die Richtung | 1,21 → 1,45 | 57 → 45 % |
+
+In offener Fläche ist der Unterschied groß, in den Kampfräumen mit laufendem Spieler kleiner: Ein Spieler läuft 6 m/s, ein Ghul 5 m/s, und hinter einer Ecke gibt es nur einen Weg.
+
+**Zittern:** Wo neben dem geraden Weg kein Platz ist, geht ein Ghul seinen gewöhnlichen Weg und weicht erst nach einer Sekunde ununterbrochenem Platz wieder aus (`Surrounding.StraightTime`, fest im Code). Gezählt ist, wie oft ein allein stehender Ghul binnen einer Sekunde dreimal oder öfter um mehr als 120° dreht, in vier Kampfräumen und der möblierten Halle mit drei bewegten Spielern, 600 Seeds: ohne die Regel 4, mit ihr 4. Die erste Fassung ohne diese Sekunde kam in 200 Seeds auf 26 statt 0, jetzt ist es dort 1. Die Spalte `trembles` in `tools/ghoul-sides.cs` zählt dasselbe.
+
+**Versetzte Angriffe** (`tools/attack-spacing.cs`, 5 Seeds): In reinen Ghul-Gruppen bleibt der kleinste Abstand zwischen zwei Treffern 0,45 s, keiner liegt darunter. Treffer je Sekunde bei GG 1,8 → 1,6, GGG 1,9 → 1,8, GGGGG 2,2 → 2,2. Nur mit Fledermäusen sinkt der kleinste Abstand in GGBB von 0,42 auf 0,33 s (Anteil unter 0,45 s: 2 → 3 %) und in GGGBBW von 0,42 auf 0,40 s. Beim gehenden Spieler (`--walk --seeds 10`) bleibt es ebenfalls bei 0,45 s; derselbe Ghul wartet dort zu zweit und zu dritt höchstens 5,5 statt 2,3 und 2,1 s auf seinen nächsten Angriff. Der Sprung des starken Ghuls (`tools/leap-announcements.cs`) bleibt gleich bis auf die Räume: Dort wird er öfter zu Ende geführt (72 → 74 % und 74 → 76 % der Ansagen).
+
+**Schwierigkeit** (`fight --room all --depth 1`, vier Kampfräume, je drei Waffenwege, 40 Seeds, Mittel über alle): mit 0,25 s Reaktion Schaden 18,1 → 17,3 und Tode 1 → 0 von 480, mit 0,4 s Reaktion Schaden 37,0 → 38,2 und Tode 8 → 17 von 480 (davon 7 in `combat/t-crossing` mit beiden Waffen). Wer schnell ausweicht, merkt davon kaum etwas; wer langsam reagiert, stirbt öfter. Ein Spieler, der gar nichts tut, verliert in der Film-Szene (fünf Ghule strikt hintereinander) in 8 s rund doppelt so viel Leben, weil vorher nur die vorderen an ihn herankamen.
+
 ### Zwischenschritt – 01.01.2027 (#1867, der Tonkrug in Gorms Halle zerbricht)
 
 Neue Werte: `props.silverChances.jug` 0,25 und `props.hitsToBreak.jug` 1, wie bei den anderen Behältern. Sechs statt fünf Behälter in der Halle: im Mittel 6 × 0,25 × 2 = **3,0 Silber je Ebene** aus der Halle statt 2,5 (min 0, max 18). Der Krug ist die letzte Zeile der Ausstattung: Bei gleichem Seed ändert sich sonst nichts. Gemessen über 1000 Seeds (`tools/SilverAndAsh.BalanceReport`): Silber in Props je Ebene 50,7 statt 50,2 (min bis max 41 bis 62).

@@ -139,6 +139,18 @@ public class ProwlingTests
         Assert.Equal(round.Concat(round), walks.Take(2 * round.Count));
     }
 
+    [Theory]
+    [InlineData(1)]
+    [InlineData(-1)]
+    public void It_begins_on_the_side_it_came_by(int side)
+    {
+        // Its last steps were straight, or it has struck since (issue #1816): only the side it came by says which way it was going.
+        var round = new ProwlRound(Target, Reach, Speed, SideTicks, side);
+
+        Assert.Equal(side, Side(Beside, New().Next(Hall, Beside, Vector3.Zero, round, [], id: 1)));
+        Assert.Equal(side, Side(Beside, New().Next(Hall, Beside, Vector3.Zero, round, [], id: 2)));
+    }
+
     [Fact]
     public void For_a_small_step_up_to_where_something_hides_the_target_it_does_not_set_out()
     {

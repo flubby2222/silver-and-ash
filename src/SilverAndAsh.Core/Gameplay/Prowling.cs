@@ -6,9 +6,10 @@ namespace SilverAndAsh.Core.Gameplay;
 
 /// <summary>
 /// What an enemy goes round while it waits: <paramref name="Target"/>, a little inside <paramref name="Reach"/> metres, at
-/// most at <paramref name="Speed"/> m/s. It keeps to one side for at least <paramref name="SideTicks"/> ticks.
+/// most at <paramref name="Speed"/> m/s. It keeps to one side for at least <paramref name="SideTicks"/> ticks. It begins
+/// on the side it <paramref name="CameBy"/> (1 or -1; 0: straight or not known).
 /// </summary>
-internal readonly record struct ProwlRound(Vector3 Target, float Reach, float Speed, int SideTicks);
+internal readonly record struct ProwlRound(Vector3 Target, float Reach, float Speed, int SideTicks, int CameBy = 0);
 
 /// <summary>
 /// How an enemy on the floor goes round its target while it waits for its turn to attack (issue #1403). It walks on one
@@ -77,6 +78,11 @@ internal sealed class Prowling(float radius, float height, float stepHeight)
 
     private static float FirstSide(Vector3 position, Vector3 velocity, ProwlRound round, int id)
     {
+        if (round.CameBy != 0)
+        {
+            return round.CameBy;
+        }
+
         const float Straight = 0.05f;   // m/s across: slower than that it came straight
         var across = Vector3.Dot(velocity, Way(position, round with { Reach = InsideReach + EnemySteering.FlatDistance(position, round.Target) }, 1f));
         return MathF.Abs(across) > Straight ? MathF.Sign(across) : id % 2 == 0 ? 1f : -1f;
