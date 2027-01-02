@@ -1,0 +1,131 @@
+[
+ {
+  "atlas": [
+   512,
+   256
+  ],
+  "ppm": 64.0,
+  "name": "sarkophag_offen",
+  "masse": [
+   2.97,
+   1.19,
+   2.3
+  ],
+  "unten": -0.017,
+  "dreiecke": 398,
+  "knoten": {
+   "base": 188,
+   "lid_rest": 28,
+   "lid_fallen": 16,
+   "rubble": 52,
+   "remains": 114
+  },
+  "farben": 28
+ },
+ {
+  "atlas": [
+   512,
+   256
+  ],
+  "ppm": 64.0,
+  "name": "altar",
+  "masse": [
+   2.24,
+   2.6,
+   1.18
+  ],
+  "unten": 0.0,
+  "dreiecke": 400,
+  "knoten": {
+   "dais": 24,
+   "mensa": 112,
+   "retable": 116,
+   "cross": 32,
+   "book": 28,
+   "candles": 88
+  },
+  "farben": 32
+ },
+ {
+  "atlas": [
+   256,
+   256
+  ],
+  "ppm": 64.0,
+  "name": "statue",
+  "masse": [
+   0.79,
+   2.22,
+   0.85
+  ],
+  "unten": 0.0,
+  "dreiecke": 398,
+  "knoten": {
+   "plinth": 36,
+   "figure": 362
+  },
+  "farben": 15
+ },
+ {
+  "atlas": [
+   128,
+   64
+  ],
+  "ppm": 64.0,
+  "name": "schaedelgruppe",
+  "masse": [
+   0.71,
+   0.49,
+   0.48
+  ],
+  "unten": 0.0,
+  "dreiecke": 396,
+  "knoten": {
+   "bones": 48,
+   "skulls": 348
+  },
+  "farben": 14
+ },
+ {
+  "atlas": [
+   128,
+   128
+  ],
+  "ppm": 64.0,
+  "name": "knochenhaufen",
+  "masse": [
+   1.56,
+   0.53,
+   1.0
+  ],
+  "unten": 0.0,
+  "dreiecke": 400,
+  "knoten": {
+   "mound": 26,
+   "bones": 206,
+   "skulls": 168
+  },
+  "farben": 15
+ },
+ {
+  "atlas": [
+   256,
+   128
+  ],
+  "ppm": 64.0,
+  "name": "kohlebecken",
+  "masse": [
+   0.94,
+   1.23,
+   0.93
+  ],
+  "unten": 0.0,
+  "dreiecke": 398,
+  "knoten": {
+   "stand": 84,
+   "bowl": 120,
+   "coals": 194
+  },
+  "farben": 18
+ }
+]
