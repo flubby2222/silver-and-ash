@@ -35,7 +35,11 @@ internal readonly record struct ShootingPlace(Vector3 Point, bool IsStraight)
     /// <param name="Bodies">The bodies it cannot walk through.</param>
     /// <param name="Values">Its balancing: how near is too near, how far too far, how thick the bolt is.</param>
     internal sealed record Search(
-        Level Level, Level Ways, IReadOnlyList<Player> Players, Player Target, IReadOnlyList<CylinderBody> Bodies, CrossbowSkeletonBalance Values);
+        Level Level, Level Ways, IReadOnlyList<Player> Players, Player Target, IReadOnlyList<CylinderBody> Bodies, CrossbowSkeletonBalance Values)
+    {
+        /// <summary>So far from the target the place may be, in metres: from farther away it would walk up to him.</summary>
+        public float Range { get; init; } = Values.ApproachRange;
+    }
 
     /// <summary>The place to go to from <paramref name="position"/>, or null if there is none.</summary>
     public static ShootingPlace? Find(Search search, Vector3 position)
@@ -88,7 +92,7 @@ internal readonly record struct ShootingPlace(Vector3 Point, bool IsStraight)
     }
 
     private static bool IsFit(Search search, Vector3 point) =>
-        EnemySteering.FlatDistance(point, search.Target.Position) <= search.Values.ApproachRange
+        EnemySteering.FlatDistance(point, search.Target.Position) <= search.Range
         && !CharacterCollision.Overlaps(search.Level, point, BodySizes.CrossbowSkeleton.Radius, BodySizes.CrossbowSkeleton.Height)
         && !search.Bodies.Any(body => EnemySteering.FlatDistance(point, body.Position) < body.Radius + BodySizes.CrossbowSkeleton.Radius)
         && IsGood(search.Level, point, search.Target, search.Values.BoltRadius, Spare);
