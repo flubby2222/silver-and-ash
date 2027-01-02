@@ -102,6 +102,14 @@ public class TickBuffersTests
     }
 
     [Fact]
+    public void In_a_world_without_a_boss_a_chest_or_a_well_there_are_just_the_others()
+    {
+        var world = new GameWorld(LevelParser.Parse("P..G..G"), 1, Balance.Default);
+
+        Assert.Equal([world.Player.Body, world.Ghouls[1].Body], world.ObstaclesFor(world.Ghouls[0]));
+    }
+
+    [Fact]
     public void Asking_who_is_in_the_way_makes_no_object()
     {
         var world = World();

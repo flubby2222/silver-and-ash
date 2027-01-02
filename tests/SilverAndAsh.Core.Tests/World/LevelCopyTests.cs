@@ -86,6 +86,10 @@ public class LevelCopyTests
         Assert.Equal([Pillar, Steps, Barrel, Portal], Full.Solids);
         Assert.Equal([Pillar, Steps, Portal], Full.SolidsInCell(30, 30));   // columns and portals name no extent: in every cell
         Assert.Equal([Pillar, Barrel, Portal], Full.SolidsInCell(40, 40));
+        Assert.Equal([Pillar], Full.Columns);
+        Assert.Equal([Portal], Full.Portals);
+        Assert.Equal([Steps], Full.Stairs);
+        Assert.Equal([Barrel], Full.Props);
         Assert.NotEmpty(Full.StraightWayCircles);
         Assert.Equal([Hole], Full.WallCutouts);
         Assert.Equal([Lamp], Full.Lights());
@@ -145,6 +149,24 @@ public class LevelCopyTests
         cells[1, 0] = Cell.Wall;
 
         Assert.False(level[1, 0].IsSolid);
+    }
+
+    [Fact]
+    public void A_new_level_has_nothing_but_its_cells()
+    {
+        var level = new Level(new Cell[1, 1] { { Cell.Floor } }, 0, 0);
+
+        Assert.Empty(level.Solids);
+        Assert.Empty(level.SolidsInCell(0, 0));
+        Assert.Empty(level.Columns);
+        Assert.Empty(level.Portals);
+        Assert.Empty(level.Stairs);
+        Assert.Empty(level.Props);
+        Assert.Empty(level.StraightWayCircles);
+        Assert.Empty(level.WallCutouts);
+        Assert.Empty(level.Lights());
+        Assert.Empty(level.Layers());
+        Assert.Null(level.StairsPlace);
     }
 
     [Fact]
