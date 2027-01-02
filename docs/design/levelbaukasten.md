@@ -173,7 +173,19 @@ Gemessen ist im Grundriss ohne Props, von Feldmitte zu Feldmitte: wie viel Proze
 
 Am nächsten verwandt sind `crossroads` und `blind-corners`: gleich viel Sicht im Schnitt, in beiden ein Feld mit Blick über 92 %. Getrennt sind sie, weil die T-Kreuzung um ihre Mitte geht und einen Umlauf hat, die Winkelhalle dagegen ein Weg um zwei Ecken ist.
 
-@@ZAHLEN@@
+### Kein Konzept zweimal nacheinander, gemessen über 1000 Ebenen
+
+`dotnet run tools/room-concepts.cs` baut die Ebenen der Seeds 1 bis 1000 einmal ohne und einmal mit der Regel. `--same` legt Konzepte zusammen und zeigt so, was mit weniger Konzepten wäre:
+
+| | ohne Regel | mit Regel, 4 Konzepte | mit Regel, 3 Konzepte | mit Regel, 2 Konzepte |
+| --- | --- | --- | --- | --- |
+| Paare mit gleichem Konzept | 3351 von 13689 (24,5 %) | 0 | 0 | 0 |
+| nicht baubare Ebenen | 0 | 0 | 0 | 0 |
+| geänderte Ebenen | – | 978 | 995 | 1000 |
+| Schleifen je Ebene | 1,69 | 1,30 | 1,04 | 0,52 |
+| Ebenen ohne Schleife | 66 | 182 | 306 | 569 |
+
+Die vier Konzepte reichen also, und die Regel hängt nicht daran, ob man `crossroads` und `blind-corners` als zwei Konzepte gelten lässt. Der Preis sind weniger Schleifen: Manche zweite Verbindung fiele zwischen zwei Räume mit gleichem Konzept und bleibt deshalb Wand. Mehr verschiedene Kampfräume (#1408) mildern das.
 
 ### Vorgeschlagene Deckenhöhen
 

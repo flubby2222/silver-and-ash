@@ -15,7 +15,7 @@ namespace SilverAndAsh.Core.World;
 /// a <see cref="DoorKind.Cracked"/> wall.
 /// <para>Two combat rooms joined directly or through a corridor never have the same <see cref="RoomTemplate.Concept"/>
 /// (issue #1011). A room is drawn as if there were no such rule, and only a draw that breaks it is drawn again among the
-/// rooms that keep it; so a level in which no concept follows itself is the same with and without the rule.</para>
+/// rooms that keep it; so a try in which no concept follows itself is the same with and without the rule.</para>
 /// <para>Same seed and same templates = same level. If a try gets stuck (no room fits anywhere), the generator
 /// starts again with the next random numbers of the same seed.</para>
 /// </summary>
