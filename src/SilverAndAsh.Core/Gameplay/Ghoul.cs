@@ -575,7 +575,7 @@ public sealed partial class Ghoul : IEnemy
     // Where it heads for to come from another side than the others (issue #1816); null: it goes its usual way.
     private Vector3? TurnedAside(Level ways, Level level, Player target, IEnumerable<IEnemy> others)
     {
-        if (_approach.WaitingCell is not null || !ComesIntoReach(ways, level, Position, target))
+        if (!ComesIntoReach(ways, level, Position, target))
         {
             _surrounding.KeepStraight();
             return null;
