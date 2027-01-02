@@ -204,4 +204,20 @@ public class PathfinderTests
             Assert.True(Math.Abs(x - path[i - 1].X) <= 1 && Math.Abs(z - path[i - 1].Z) <= 1, $"Step {i} is not to a neighbour.");
         }
     }
+
+    // Digits are platforms of 0.25 m per step: '3' is too high to climb from the floor.
+    [Theory]
+    [InlineData("P..3", 7f, 1f, 2, 0)]             // right below the target
+    [InlineData("P.123", 9f, 1f, 4, 0)]            // a way leads there
+    [InlineData("P..#.3", 11f, 1f, 2, 0)]          // not through the wall
+    [InlineData("33P", 1f, 1f, 2, 0)]              // it stands there already
+    [InlineData(".....\nP.33.\n.....", 7f, 3.9f, 3, 2)]  // measured to the edge of the cell: below the target, not left of it
+    [InlineData(".....\n.P3..\n.....", 5f, 3f, 1, 1)]    // four equally near: the one with the fewest steps
+    public void The_nearest_cell_it_gets_to(string map, float x, float z, int nearestX, int nearestZ)
+    {
+        var level = LevelParser.Parse(map);
+
+        Assert.Equal((nearestX, nearestZ), Pathfinder.NearestReachable(
+            level, (level.PlayerStartX, level.PlayerStartZ), new Vector3(x, 0f, z), BodySizes.Player.StepHeight));
+    }
 }

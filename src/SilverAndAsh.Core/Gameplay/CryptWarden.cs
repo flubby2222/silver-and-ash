@@ -56,6 +56,7 @@ public sealed partial class CryptWarden : IEnemy, IGuarded
     private readonly float _frontCosine;
     private readonly float _swingCosine;
     private readonly EnemySteering _steering;
+    private readonly Approach _approach;
     private readonly int _experience;
 
     private int _corpseTicksLeft;
@@ -87,6 +88,7 @@ public sealed partial class CryptWarden : IEnemy, IGuarded
         _steering = new EnemySteering(
             BodySizes.CryptWarden.Radius, BodySizes.CryptWarden.Height, balance.Player.Gravity,
             SimulationClock.SecondsToTicks(_values.RepathTime));
+        _approach = new Approach(_steering, BodySizes.CryptWarden.Radius, BodySizes.CryptWarden.Height);
         MaxHealth = _values.MaxHealth;
         Health = MaxHealth;
     }
@@ -464,9 +466,14 @@ public sealed partial class CryptWarden : IEnemy, IGuarded
 
     private void Walk(Level level, Player target, IReadOnlyList<CylinderBody> obstacles)
     {
-        var next = _steering.NextPoint(WaysIn(level), level, Position, target.Position);
+        var next = _approach.Next(WaysIn(level), level, Position, target);
         if (next is not { } point || EnemySteering.FlatDistance(Position, point) < 0.001f)
         {
+            if (_approach.Waits)
+            {
+                FaceTowards(target.Position);
+            }
+
             Stand(level, obstacles);
             return;
         }
