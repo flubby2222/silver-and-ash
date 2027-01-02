@@ -162,9 +162,11 @@ public class FightBotTests
         var frail = Balance with { Player = Balance.Player with { MaxHealth = 50 } };
         var mode = new FightMode { Balance = frail, Reactions = [0.5f] };
 
-        var first = mode.Fight(zero, 2, WeaponKind.Pistol, new Report());
+        // The run and its repetition side by side (issue #1161): each builds its own world.
+        var runs = SharedRuns.Twice(() => mode.Fight(zero, 2, WeaponKind.Pistol, new Report()));
+        var first = runs.Get(0);
 
-        Assert.Equal(first, mode.Fight(zero, 2, WeaponKind.Pistol, new Report()));
+        Assert.Equal(first, runs.Get(1));
         Assert.Equal(FightEnd.Died, first.End);
     }
 
@@ -178,9 +180,10 @@ public class FightBotTests
         var sturdy = Balance with { Player = Balance.Player with { MaxHealth = 1_000_000 }, Gorm = Balance.Gorm with { MaxHealth = 1200 } };
         var mode = new FightMode { Balance = sturdy, Reactions = [0.5f] };
 
-        var first = mode.Fight(zero, 2, WeaponKind.Pistol, new Report());
+        var runs = SharedRuns.Twice(() => mode.Fight(zero, 2, WeaponKind.Pistol, new Report()));
+        var first = runs.Get(0);
 
-        Assert.Equal(first, mode.Fight(zero, 2, WeaponKind.Pistol, new Report()));
+        Assert.Equal(first, runs.Get(1));
         Assert.Equal(FightEnd.Won, first.End);
         Assert.True(first.DamageTaken > 0);
     }

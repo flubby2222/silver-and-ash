@@ -482,100 +482,108 @@ public class EnemyMinimumDistanceTests(ITestOutputHelper output)
         Assert.True(run.Late.Count == 0, $"{style}: {run.Late.Count} enemies late: {string.Join(" | ", run.Late.Take(3))}");
     }
 
-    [Fact]
-    public void An_enemy_placed_out_of_reach_comes_out_on_the_nearest_cell_that_fits()
+    // The two long tests below need none of the shared runs. Each has a class of its own, so it runs beside them and not
+    // after them (issue #1161: xUnit runs the tests of one class one after the other, and this one was the longest).
+    public class OutOfReach(ITestOutputHelper output)
     {
-        // Issue #1573: an enemy that gives way stays as near to its start cell as it can, so the room keeps the places the
-        // level gave it. The player walks in through the door; in the tick the room seals no cell may be left that is out of
-        // reach, clear of the doors and difficulty.spacing from the others, but nearer to the start cell than the chosen one.
-        // (A cell that fits now was free when the enemy was placed, too: places are only ever taken in that tick.)
-        var placed = 0;
-        var couldBeFarther = 0;
-        var passedOver = new List<string>();
-        for (var seed = 0; seed < 20; seed++)
+        [Fact]
+        public void An_enemy_placed_out_of_reach_comes_out_on_the_nearest_cell_that_fits()
         {
-            var generated = LevelZero.Build(seed, Balance);
-            foreach (var plan in generated.Rooms.Where(room => room.Kind == RoomKind.Combat))
+            // Issue #1573: an enemy that gives way stays as near to its start cell as it can, so the room keeps the places the
+            // level gave it. The player walks in through the door; in the tick the room seals no cell may be left that is out of
+            // reach, clear of the doors and difficulty.spacing from the others, but nearer to the start cell than the chosen one.
+            // (A cell that fits now was free when the enemy was placed, too: places are only ever taken in that tick.)
+            var placed = 0;
+            var couldBeFarther = 0;
+            var passedOver = new List<string>();
+            for (var seed = 0; seed < 20; seed++)
             {
-                foreach (var way in Entrances(generated, plan).Take(1))
+                var generated = LevelZero.Build(seed, Balance);
+                foreach (var plan in generated.Rooms.Where(room => room.Kind == RoomKind.Combat))
                 {
-                    var world = WalkIn(generated, seed, plan, way, Balance);
-                    if (world is null)
+                    foreach (var way in Entrances(generated, plan).Take(1))
                     {
-                        continue;
-                    }
-
-                    var starts = WorldAt(generated, seed, way.Outside, Balance).Enemies.ToDictionary(enemy => enemy.Id, enemy => Cell(enemy.Body.Position));
-                    var room = world.Rooms[plan.Index];
-                    var enemies = InRoom(world, room).Where(enemy => !enemy.IsDead).ToList();
-                    var left = CellsOutOfReach(world, room, enemies).ToList();
-                    var needed = Balance.Difficulty.PlayerDistance + EmergenceTests.ReachWhileEmerging(world.Player);
-                    foreach (var enemy in enemies.Where(enemy =>
-                        Cell(enemy.Body.Position) != starts[enemy.Id] && FlatMetres(enemy.Body.Position, world.Player.Position) >= needed))
-                    {
-                        float ToStart((int X, int Z) cell) =>
-                            Vector2.Distance(new Vector2(cell.X, cell.Z), new Vector2(starts[enemy.Id].X, starts[enemy.Id].Z)) * Level.CellSize;
-
-                        var chosen = ToStart(Cell(enemy.Body.Position));
-                        var fitting = left.Where(cell => enemies.All(other => other == enemy
-                            || FlatMetres(world.Level.CellCenter(cell.X, cell.Z), other.Body.Position) >= Balance.Difficulty.Spacing)).ToList();
-                        placed++;
-                        couldBeFarther += fitting.Any(cell => ToStart(cell) > chosen + 0.01f) ? 1 : 0;
-                        if (fitting.Any(cell => ToStart(cell) < chosen - 0.01f))
+                        var world = WalkIn(generated, seed, plan, way, Balance);
+                        if (world is null)
                         {
-                            passedOver.Add($"seed {seed}, room {plan.Index}: {enemy.GetType().Name} {enemy.Id} comes out {chosen:F1} m from its start cell, "
-                                + $"a cell {fitting.Min(ToStart):F1} m from it fits, too");
+                            continue;
+                        }
+
+                        var starts = WorldAt(generated, seed, way.Outside, Balance).Enemies.ToDictionary(enemy => enemy.Id, enemy => Cell(enemy.Body.Position));
+                        var room = world.Rooms[plan.Index];
+                        var enemies = InRoom(world, room).Where(enemy => !enemy.IsDead).ToList();
+                        var left = CellsOutOfReach(world, room, enemies).ToList();
+                        var needed = Balance.Difficulty.PlayerDistance + EmergenceTests.ReachWhileEmerging(world.Player);
+                        foreach (var enemy in enemies.Where(enemy =>
+                            Cell(enemy.Body.Position) != starts[enemy.Id] && FlatMetres(enemy.Body.Position, world.Player.Position) >= needed))
+                        {
+                            float ToStart((int X, int Z) cell) =>
+                                Vector2.Distance(new Vector2(cell.X, cell.Z), new Vector2(starts[enemy.Id].X, starts[enemy.Id].Z)) * Level.CellSize;
+
+                            var chosen = ToStart(Cell(enemy.Body.Position));
+                            var fitting = left.Where(cell => enemies.All(other => other == enemy
+                                || FlatMetres(world.Level.CellCenter(cell.X, cell.Z), other.Body.Position) >= Balance.Difficulty.Spacing)).ToList();
+                            placed++;
+                            couldBeFarther += fitting.Any(cell => ToStart(cell) > chosen + 0.01f) ? 1 : 0;
+                            if (fitting.Any(cell => ToStart(cell) < chosen - 0.01f))
+                            {
+                                passedOver.Add($"seed {seed}, room {plan.Index}: {enemy.GetType().Name} {enemy.Id} comes out {chosen:F1} m from its start cell, "
+                                    + $"a cell {fitting.Min(ToStart):F1} m from it fits, too");
+                            }
                         }
                     }
                 }
             }
+
+            output.WriteLine($"placed {placed}, with a farther cell that fits {couldBeFarther}, nearer cell passed over {passedOver.Count}");
+            Assert.True(passedOver.Count == 0, $"{passedOver.Count} of {placed}: {string.Join(" | ", passedOver.Take(3))}");
+
+            // The case really happens: there was a choice between a nearer and a farther cell.
+            Assert.True(couldBeFarther > 100, $"Only {couldBeFarther} of {placed} enemies had a choice.");
         }
-
-        output.WriteLine($"placed {placed}, with a farther cell that fits {couldBeFarther}, nearer cell passed over {passedOver.Count}");
-        Assert.True(passedOver.Count == 0, $"{passedOver.Count} of {placed}: {string.Join(" | ", passedOver.Take(3))}");
-
-        // The case really happens: there was a choice between a nearer and a farther cell.
-        Assert.True(couldBeFarther > 100, $"Only {couldBeFarther} of {placed} enemies had a choice.");
     }
 
-    [Fact]
-    public void No_enemy_in_the_way_of_a_walking_player_changes_place_while_it_comes_out()
+    public class InTheWay
     {
-        // Issue #1573: "Kein Gegner verschwindet oder wechselt den Platz im Blickfeld eines Spielers" - until then enemies
-        // sank back and came out on another cell, in front of the player's eyes (counted as: an enemy stands elsewhere when
-        // it is out than in the tick the room seals).
-        var moved = 0;
-        var all = 0;
-        for (var seed = 0; seed < 20; seed++)
+        [Fact]
+        public void No_enemy_in_the_way_of_a_walking_player_changes_place_while_it_comes_out()
         {
-            var generated = LevelZero.Build(seed, Balance);
-            foreach (var plan in generated.Rooms.Where(room => room.Kind == RoomKind.Combat))
+            // Issue #1573: "Kein Gegner verschwindet oder wechselt den Platz im Blickfeld eines Spielers" - until then enemies
+            // sank back and came out on another cell, in front of the player's eyes (counted as: an enemy stands elsewhere when
+            // it is out than in the tick the room seals).
+            var moved = 0;
+            var all = 0;
+            for (var seed = 0; seed < 20; seed++)
             {
-                foreach (var way in Entrances(generated, plan).Take(1))
+                var generated = LevelZero.Build(seed, Balance);
+                foreach (var plan in generated.Rooms.Where(room => room.Kind == RoomKind.Combat))
                 {
-                    var world = WalkIn(generated, seed, plan, way, Balance);
-                    if (world is null)
+                    foreach (var way in Entrances(generated, plan).Take(1))
                     {
-                        continue;
-                    }
+                        var world = WalkIn(generated, seed, plan, way, Balance);
+                        if (world is null)
+                        {
+                            continue;
+                        }
 
-                    var enemies = InRoom(world, world.Rooms[plan.Index]).Where(enemy => !enemy.IsDead).ToList();
-                    var starts = enemies.ToDictionary(enemy => enemy.Id, enemy => enemy.Body.Position);
-                    var seen = new HashSet<int>();
-                    for (var tick = 0; tick <= Window && seen.Count < enemies.Count; tick++)
-                    {
-                        // Where each one is in the first tick it is out (after that a ghoul walks).
-                        moved += enemies.Count(enemy => enemy.IsOut && seen.Add(enemy.Id) && enemy.Body.Position != starts[enemy.Id]);
-                        world.Tick(PlayerInput.None with { Move = new Vector2(0f, 1f) });
-                    }
+                        var enemies = InRoom(world, world.Rooms[plan.Index]).Where(enemy => !enemy.IsDead).ToList();
+                        var starts = enemies.ToDictionary(enemy => enemy.Id, enemy => enemy.Body.Position);
+                        var seen = new HashSet<int>();
+                        for (var tick = 0; tick <= Window && seen.Count < enemies.Count; tick++)
+                        {
+                            // Where each one is in the first tick it is out (after that a ghoul walks).
+                            moved += enemies.Count(enemy => enemy.IsOut && seen.Add(enemy.Id) && enemy.Body.Position != starts[enemy.Id]);
+                            world.Tick(PlayerInput.None with { Move = new Vector2(0f, 1f) });
+                        }
 
-                    all += seen.Count;
+                        all += seen.Count;
+                    }
                 }
             }
-        }
 
-        Assert.True(all > 500, $"Only {all} enemies came out.");
-        Assert.True(moved == 0, $"{moved} of {all} enemies changed place while they came out.");
+            Assert.True(all > 500, $"Only {all} enemies came out.");
+            Assert.True(moved == 0, $"{moved} of {all} enemies changed place while they came out.");
+        }
     }
 
     [Theory]
