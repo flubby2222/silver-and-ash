@@ -17,7 +17,8 @@ using SilverAndAsh.Core.World;
 //   dotnet run --project tools/SilverAndAsh.BotRun -c Release -- furnished --seeds 1..1000 --parallel 2 -> halls with props (issue #1509)
 //   dotnet run --project tools/SilverAndAsh.BotRun -c Release -- hunt --seeds 1..50 --parallel 2   -> a hunt round a teleporter (issue #1509)
 //   dotnet run --project tools/SilverAndAsh.BotRun -c Release -- run --seeds 1..20 --parallel 2    -> whole levels: keys, silver, loot, time (issue #1859)
-//   dotnet run --project tools/SilverAndAsh.BotRun -c Release -- all                                -> everything but "fight"
+//   dotnet run --project tools/SilverAndAsh.BotRun -c Release -- gorm --seeds 1..10 --parallel 2   -> stand in front of Gorm and combo (issue #1877)
+//   dotnet run --project tools/SilverAndAsh.BotRun -c Release -- all                                -> everything but "fight" and "gorm"
 // Exit code: 0 = no findings, 1 = findings, 2 = wrong arguments or the tool itself failed, 3 = assets/balance.json gave
 // a warning (nothing was played, issue #688).
 
@@ -27,8 +28,9 @@ var fight = new FightMode();
 var furnished = new FurnishedMode();
 var hunt = new HuntMode();
 var run = new RunMode();
-var modes = BotModes.Create(stuck, fight, furnished, hunt, run);
-var usage = $"Usage: <{string.Join('|', modes.Select(m => m.Name))}|all> [--seeds FROM..TO] [--weapon NAMES (fight only)] [--both-hands (fight only)] [--repo FOLDER]\n" + FightOptions.Usage + "\n" + FurnishedOptions.Usage + "\n" + HuntOptions.Usage + "\n" + RunOptions.Usage;
+var gorm = new GormMode();
+var modes = BotModes.Create(stuck, fight, furnished, hunt, run, gorm);
+var usage = $"Usage: <{string.Join('|', modes.Select(m => m.Name))}|all> [--seeds FROM..TO] [--weapon NAMES (fight only)] [--both-hands (fight only)] [--repo FOLDER]\n" + FightOptions.Usage + "\n" + FurnishedOptions.Usage + "\n" + HuntOptions.Usage + "\n" + RunOptions.Usage + "\n" + GormOptions.Usage;
 
 if (args.Length == 0 || args[0] is "--help" or "-h")
 {
@@ -68,6 +70,14 @@ for (var i = 1; i < args.Length; i++)
             if (RunOptions.Read(run, args, ref i) is { } unfit)
             {
                 Console.Error.WriteLine(unfit);
+                return 2;
+            }
+
+            break;
+        case var name when GormOptions.Claims(mode, name):
+            if (GormOptions.Read(gorm, args, ref i) is { } off)
+            {
+                Console.Error.WriteLine(off);
                 return 2;
             }
 
@@ -138,6 +148,8 @@ if (ShippedBalance(repo) is not { } balance)
 Play.Use(balance);
 fight.Balance = balance;
 run.Balance = balance;
+gorm.Balance = balance;
+gorm.Load(Path.Combine(repo, "assets", "rooms"));
 if (fight.Rooms.Load(Path.Combine(repo, "assets", "rooms")) is { } noRoom)
 {
     Console.Error.WriteLine(noRoom);
