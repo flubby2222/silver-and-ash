@@ -139,9 +139,9 @@ public class RoomConceptTests
     public void A_level_that_repeated_nothing_stays_as_it_was()
     {
         // Small levels: of the real ones only a few repeat nothing by chance. Without treasure and secret rooms hardly any
-        // try gets stuck. After a stuck one the level may differ all the same: that try may have been stuck on a repeated
-        // concept, and nothing in the finished level shows it (3 of 947 such levels of the seeds 0 to 1999).
-        var layout = Layout with { CombatRoomsMin = 3, CombatRoomsMax = 4, TreasureRooms = 0, SecretRooms = 0 };
+        // try gets stuck, without loops none is thrown away for too few of them (issue #1013). After such a try the level
+        // may differ all the same: that try may have repeated a concept, and nothing in the finished level shows it.
+        var layout = Layout with { CombatRoomsMin = 3, CombatRoomsMax = 4, TreasureRooms = 0, SecretRooms = 0, MaxLoops = 0 };
         var (kept, changed) = (0, 0);
         var differ = new List<int>();
         for (var seed = 0; seed < 200; seed++)

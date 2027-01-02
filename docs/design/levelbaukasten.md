@@ -75,7 +75,7 @@ Drei Leitsätze für alle Räume, aus einem vom Menschen genannten Video zum Lev
 | Gegnerarten | Ghule und Fledermäuse (höchstens 3 je Raum); der Gruftwächter (Elite, nicht „normal“) nur kurz vor dem Boss | |
 | Nahkampf | keine feste Zahl von Angreifern; ihre Treffer landen nacheinander, aus dem Rücken seltener (`attackTurns` in `assets/balance.json`, #1403) | |
 | Kombo-Nachweis | Kombo-Bonus im Spiel; der Kampf-Bot vergleicht Räume (`fight --room`, #1404) und nutzt mit `--both-hands` beide Hände (#1593) | |
-| Rundweg | höchstens 2 zusätzliche Verbindungen je Ebene, keine garantiert; 182 von 1000 Ebenen haben keinen (vor #1011: 66) | #1013 |
+| Rundweg | jede Ebene hat einen oder zwei, im Schnitt 1,75; 89 % der Kampfräume haben mindestens zwei Zugänge (#1013) | |
 | Höhe | Gang 3,5 m, jeder andere Raum 6 m; das Format kennt Podeste und Gruben, keine Vorlage nutzt sie | je Vorlage (#1405) |
 | Empore, Geländer | nicht vorhanden; die Wegsuche kennt eine Ebene | Platte und Treppe mit Material Holz oder Stein (#1406), Wegsuche (#1407) |
 | Sperren | Wandzellen, Brunnen, stehende Kisten; Säulen nur im Bossraum | Gewölbe und Säulen (#1401, #284) |
@@ -185,7 +185,21 @@ Am nächsten verwandt sind `crossroads` und `blind-corners`: gleich viel Sicht i
 | Schleifen je Ebene | 1,69 | 1,30 | 1,04 | 0,52 |
 | Ebenen ohne Schleife | 66 | 182 | 306 | 569 |
 
-Die vier Konzepte reichen also, und die Regel hängt nicht daran, ob man `crossroads` und `blind-corners` als zwei Konzepte gelten lässt. Der Preis sind weniger Schleifen: Manche zweite Verbindung fiele zwischen zwei Räume mit gleichem Konzept und bleibt deshalb Wand. Mehr verschiedene Kampfräume (#1408) mildern das.
+Die vier Konzepte reichen also, und die Regel hängt nicht daran, ob man `crossroads` und `blind-corners` als zwei Konzepte gelten lässt. Der Preis sind weniger Schleifen: Manche zweite Verbindung fiele zwischen zwei Räume mit gleichem Konzept und bleibt deshalb Wand. Die Tabelle zeigt den Stand ohne die Regel zum Rundweg; mit ihr (nächster Abschnitt) sind es wieder mehr als vorher.
+
+### Jede Ebene hat einen Rundweg, gemessen über 1000 Ebenen (Issue #1013)
+
+Der Generator verwirft einen Anlauf mit zu wenigen Schleifen und würfelt mit demselben Seed weiter: Der erste Anlauf muss alle bringen, die `layout.maxLoops` erlaubt, jeder weitere darf eine weniger bringen, aber nie keine. Ein Zugang ist jede Tür und jeder Gang eines Raums. `dotnet run tools/level-ways.cs` misst das über die Seeds 1 bis 1000:
+
+| | vor #1011 | heute |
+| --- | --- | --- |
+| Schleifen je Ebene | 1,69 | 1,75 |
+| Ebenen ohne Schleife / mit einer / mit zwei | 66 / 174 / 760 | 0 / 253 / 747 |
+| Kampfräume mit mindestens zwei Zugängen | 87,5 % | 88,6 % |
+| alle Räume ohne Gänge mit mindestens zwei Zugängen | 65,0 % | 65,9 % |
+| Paare mit gleichem Konzept | 3351 | 0 |
+
+Start-, Schatz-, Geheim- und Bossraum haben mit Absicht nur einen Zugang, deshalb liegt der Anteil über alle Räume tiefer.
 
 ### Vorgeschlagene Deckenhöhen
 

@@ -16,8 +16,11 @@ namespace SilverAndAsh.Core.World;
 /// <para>Two combat rooms joined directly or through a corridor never have the same <see cref="RoomTemplate.Concept"/>
 /// (issue #1011). A room is drawn as if there were no such rule, and only a draw that breaks it is drawn again among the
 /// rooms that keep it; so a try in which no concept follows itself is the same with and without the rule.</para>
-/// <para>Same seed and same templates = same level. If a try gets stuck (no room fits anywhere), the generator
-/// starts again with the next random numbers of the same seed.</para>
+/// <para>Every level has a second way round (issue #1013): a loop of rooms and corridors. The first try must bring all the
+/// loops the layout allows (<see cref="LayoutBalance.MaxLoops"/>), each further one may bring one less, but never none
+/// (<see cref="LoopsWanted"/>).</para>
+/// <para>Same seed and same templates = same level. If a try gets stuck (no room fits anywhere) or brings too few loops,
+/// the generator starts again with the next random numbers of the same seed.</para>
 /// </summary>
 public static class LevelGenerator
 {
@@ -65,7 +68,7 @@ public static class LevelGenerator
 
         for (var attempt = 0; attempt < MaxTries; attempt++)
         {
-            var builder = new Builder(catalog, random, layout);
+            var builder = new Builder(catalog, random, layout, LoopsWanted(attempt, layout));
             if (builder.TryBuild())
             {
                 builder.LockTreasureDoors(SeedStreams.Start(SeedStream.DoorLocks, seed));
@@ -75,6 +78,11 @@ public static class LevelGenerator
 
         throw new InvalidOperationException($"No level could be built from these rooms with seed {seed}.");
     }
+
+    // How many loops a try must bring. Rooms that allow none (a single combat room) still make a level: the last half of
+    // the tries asks for none. With the rooms of the game a level without a loop is out after a few tries.
+    private static int LoopsWanted(int attempt, LayoutBalance layout) =>
+        attempt < MaxTries / 2 ? Math.Min(layout.MaxLoops, Math.Max(1, layout.MaxLoops - attempt)) : 0;
 
     private static RoomSide Opposite(RoomSide side) => (RoomSide)(((int)side + 2) % 4);
 
@@ -181,7 +189,7 @@ public static class LevelGenerator
     /// <summary>A free door slot of a placed room: here another room may be joined.</summary>
     private sealed record OpenSlot(int Room, int X, int Z, RoomSide Side);
 
-    private sealed class Builder(Dictionary<RoomKind, List<Variant>> catalog, Random random, LayoutBalance layout)
+    private sealed class Builder(Dictionary<RoomKind, List<Variant>> catalog, Random random, LayoutBalance layout, int loopsWanted)
     {
         private readonly List<Placement> _rooms = [];
         // By cell, packed into one number (CellKey): asked a hundred thousand times per level (issue #1620).
@@ -211,7 +219,8 @@ public static class LevelGenerator
             {
             }
 
-            return TryJoinBoss() && TryJoinSecrets() && TryJoinTreasures();
+            // Nothing that follows closes a loop.
+            return _loops >= loopsWanted && TryJoinBoss() && TryJoinSecrets() && TryJoinTreasures();
         }
 
         public GeneratedLevel ToLevel(int seed)
