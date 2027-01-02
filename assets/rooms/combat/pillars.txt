@@ -1,15 +1,16 @@
 layout: symmetric
 concept: four-blocks
 idea: Four blocks cut the hall into lanes: cover is never far, and a free shot runs down one lane at a time.
+entrance: short
 #####+########
-#..........kc#
-#..##....##.b#
-#..##.C..##.b#
-#............#
-+............+
-#............#
-#..##....##..#
-#..##....##..#
-#u...........#
-#kuu.........#
+#G.......G.kc#
+#..##...G##Gb#
+#G.##GC..##.b#
+#...G.B.G.G..#
++..G.G.G.B...+
+#...G...G.G..#
+#..##G.B.##G.#
+#G.##.G..##.G#
+#u.G.....G...#
+#kuuB......G.#
 ######+#######

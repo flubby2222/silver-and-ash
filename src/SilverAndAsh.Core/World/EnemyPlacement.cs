@@ -1,13 +1,12 @@
-using System.Numerics;
-
 namespace SilverAndAsh.Core.World;
 
 /// <summary>
 /// Puts enemies into a generated level with a <b>budget</b> (issue #157). Every combat room gets a budget that grows
 /// with its distance from the start ("near" in the nearest combat room, "far" in the farthest, evenly in between); the
 /// boss room has its own. The room buys enemies with it - each kind has a cost - and the kind is drawn by weights that
-/// also go from "near" to "far". Every enemy stands on a random free floor cell of the room, keeping away from its
-/// doors and from the other enemies. So the same room looks different every run. Every combat room gets at least one
+/// also go from "near" to "far". Every enemy stands on one of the points set by hand in the room's template, drawn from a
+/// stream of its own (issue #1012, <see cref="EnemyPlaces"/>), keeping away from the room's doors and from the other
+/// enemies. So the same room looks different every run. Every combat room gets at least one
 /// enemy; no room holds more than <see cref="DifficultyBalance.MaxBatsPerRoom"/> bats; start rooms, corridors, treasure and secret rooms stay empty. The boss room holds its boss (Gorm) on his
 /// place 'T' and - only if its budget is above 0 - more enemies. Same seed = same enemies.
 /// </summary>
@@ -29,14 +28,16 @@ public static class EnemyPlacement
     }
 
     /// <summary>
-    /// <see cref="Populate(GeneratedLevel, DifficultyBalance)"/> drawing from <paramref name="random"/> - so a test can
-    /// show which stream the enemies come from (issue #484).
+    /// <see cref="Populate(GeneratedLevel, DifficultyBalance)"/> drawing from <paramref name="random"/> which enemies come,
+    /// and from <paramref name="points"/> where they stand (without it: from the level's seed) - so a test can show which
+    /// stream is which (issues #484 and #1012).
     /// </summary>
-    internal static GeneratedLevel Populate(GeneratedLevel generated, DifficultyBalance difficulty, Random random)
+    internal static GeneratedLevel Populate(GeneratedLevel generated, DifficultyBalance difficulty, Random random, Random? points = null)
     {
         ArgumentNullException.ThrowIfNull(generated);
         ArgumentNullException.ThrowIfNull(difficulty);
         ArgumentNullException.ThrowIfNull(random);
+        points ??= SeedStreams.Start(SeedStream.EnemyPoints, generated.Seed);
 
         var ghouls = new List<(int X, int Z)>();
         var bats = new List<(int X, int Z)>();
@@ -60,18 +61,14 @@ public static class EnemyPlacement
             }
 
             var doors = DoorClearance.OfRoom(room, generated.Doors);
-            var free = PlacementMath.Shuffled(room.FloorCells, random)
-                .Where(cell => DoorClearance.Keeps(cell, doors, difficulty))
-                .Where(cell => !bosses.Contains(cell) && !room.HasPropPlace(cell))
-                .ToList();
+            var places = new EnemyPlaces(room, doors, bosses, difficulty, random, points);
             var placed = new List<((int X, int Z) Cell, Kind Kind)>();
 
             // The crypt warden (issue #335) first, so it gets its place. A room that could have one but is not drawn
             // (issue #1518) spends its whole budget on the others below.
-            if (wardenRooms.Contains(room) && free.Count > 0)
+            if (wardenRooms.Contains(room) && places.Take(flies: false) is { } wardenCell)
             {
-                placed.Add((free[0], Kind.Warden));
-                free.RemoveAt(0);
+                placed.Add((wardenCell, Kind.Warden));
                 budget -= difficulty.CryptWardenCost;
             }
 
@@ -82,29 +79,22 @@ public static class EnemyPlacement
                 var kind = Pick(
                     budget, ghoulWeight, batsHere < difficulty.MaxBatsPerRoom ? batWeight : 0f,
                     skeletonsHere < difficulty.MaxCrossbowSkeletonsPerRoom ? skeletonWeight : 0f, difficulty, random);
-                if (kind is null)
+                if (kind is null || places.Take(flies: kind == Kind.Bat) is not { } cell)
                 {
                     break;
                 }
 
-                var spot = free.FindIndex(cell => placed.All(other => Metres(cell, other.Cell) >= difficulty.Spacing));
-                if (spot < 0)
-                {
-                    break;
-                }
-
-                placed.Add((free[spot], kind.Value));
-                free.RemoveAt(spot);
+                placed.Add((cell, kind.Value));
                 budget -= CostOf(kind.Value, difficulty);
             }
 
             // A combat room is never empty: one enemy even without budget or free place (then on the least bad cell).
             if (room.Kind == RoomKind.Combat && placed.Count == 0)
             {
-                var cell = free.Count > 0
-                    ? free[0]
-                    : DoorClearance.LeastBad(room.FloorCells.Where(floor => !room.HasPropPlace(floor)), doors, difficulty);
-                placed.Add((cell, ghoulWeight > 0f || batWeight <= 0f || difficulty.MaxBatsPerRoom <= 0 ? Kind.Ghoul : Kind.Bat));
+                var kind = ghoulWeight > 0f || batWeight <= 0f || difficulty.MaxBatsPerRoom <= 0 ? Kind.Ghoul : Kind.Bat;
+                var cell = places.Take(flies: kind == Kind.Bat)
+                    ?? DoorClearance.LeastBad(room.FloorCells.Where(floor => !room.HasPropPlace(floor)), doors, difficulty);
+                placed.Add((cell, kind));
             }
 
             ghouls.AddRange(placed.Where(enemy => enemy.Kind == Kind.Ghoul).Select(enemy => enemy.Cell));
@@ -214,7 +204,4 @@ public static class EnemyPlacement
     };
 
     private static float Lerp(float near, float far, float share) => near + ((far - near) * share);
-
-    private static float Metres((int X, int Z) a, (int X, int Z) b) =>
-        Vector2.Distance(new Vector2(a.X, a.Z), new Vector2(b.X, b.Z)) * Level.CellSize;
 }

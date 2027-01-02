@@ -209,7 +209,12 @@ Regeln für Vorlagen:
   ###+###    #####+#
   #.....#    #.....#
   ```
-- `G` und `B` sind in Vorlagen erlaubt, werden aber **nicht mehr benutzt**: Seit dem Spawn-Budget stehen Gegner auf zufälligen freien Feldern (siehe „Arenen und Schwierigkeit“). Die mitgelieferten Vorlagen haben keine mehr.
+- `G` und `B` sind die **Punkte für Gegner** (Issue #1012), von Hand gesetzt: `G` für alles, was am Boden steht (Ghul, Armbrust-Skelett, Gruftwächter), `B` für Fledermäuse. Nur Kampfräume brauchen welche. Ein Punkt heißt nach seinem Zeichen und seiner Nummer in Leserichtung (`G1`, `G2`, `B1`, …; `C1` für Beute); der Name bleibt am Punkt, wenn der Generator den Raum dreht oder spiegelt ([`RoomPoint`](../src/SilverAndAsh.Core/World/RoomPoint.cs)). Welche Punkte ein Durchlauf nutzt, entscheidet der Seed (siehe „Arenen und Schwierigkeit“). Regeln, die Tests für alle Vorlagen prüfen:
+  - Kein Punkt liegt in der **Eingangszone** eines Türplatzes: 6 m breit und 4 m tief direkt hinter der Tür ([`EntranceZone`](../src/SilverAndAsh.Core/World/EntranceZone.cs)).
+  - Zwei Punkte liegen mindestens `difficulty.spacing` auseinander, also nie direkt nebeneinander (schräg geht).
+  - Welche Türplätze der Raum auch benutzt: Es bleiben zusammen genug Punkte für das größte Budget (heute 12), darunter 3 für Fledermäuse.
+  - Kein Punkt liegt auf der Zelle, auf der in der Raummitte ein Teleporter stehen kann: Breite Gegner dürfen dort nicht beginnen (#1611).
+- `entrance: short` über den Zeilen sagt: **Der Raum ist zu klein**, um alle Gegnerpunkte aus der Reichweite eines Spielers in der Eingangszone zu halten (weitester Weg in `difficulty.emergeTime` plus `difficulty.playerDistance`, zusammen rund 15 m ab dem Rand der Zone). Dort ziehen Gegner beim Zufallen der Gitter weiter um (#987). Ein Test verlangt die Zeile genau dann, wenn sie stimmt; heute steht sie in allen vier Kampfräumen.
 - `C` ist ein **Kistenplatz** (Boden), nur in Kampf-, Schatz- und Secret-Räumen. Kisten stehen nur in Schatz- und Secret-Räumen (seit #1568, siehe „Kisten“); der Platz in Kampf-Vorlagen bleibt frei. Jede Kampf-Vorlage hat einen, jede Schatz-Vorlage einen oder zwei.
 - **Schatzräume** (`assets/rooms/treasure/`) und **Secret Rooms** (`assets/rooms/secret/`) haben **genau einen** Türplatz, **keine** Gegnerplätze und **mindestens einen** Kistenplatz.
 - Sie sind **Schutzräume**: Gegner betreten sie nie, auch nicht ihre Tür, und sehen keinen Spieler darin. Für Bewegung, Sicht und Wegsuche der Gegner sind diese Felder Wand (`GameWorld.EnemyLevel`).
@@ -337,7 +342,7 @@ Kisten setzt [`ChestPlacement`](../src/SilverAndAsh.Core/World/ChestPlacement.cs
 - Nur **Kampf-** und **Bossräume** bekommen Gegner. Startraum, Gänge, Schatz- und Secret-Räume bleiben leer.
 - **Spawn-Budget:** Jeder Kampfraum bekommt ein Budget. Es steigt mit dem **Abstand zum Start**: `budgetNear` im nächsten Kampfraum, `budgetFar` im entferntesten, dazwischen gleichmäßig. Der Bossraum hat sein eigenes (`budgetBoss`, Standard 0: Gorm kämpft allein).
 - Der Raum **kauft** davon Gegner: Ein Ghul kostet `ghoulCost`, eine Fledermaus `batCost`. Welche Art als Nächstes kommt, entscheiden **Gewichte**, die ebenfalls von „near“ nach „far“ gleiten; weiter hinten gibt es mehr Fledermäuse.
-- **Freie Plätze:** Jeder Gegner steht auf einem zufälligen Bodenfeld des Raums, mindestens `doorDistance` (4 m) von seinen Türen und `spacing` (2,5 m) von anderen Gegnern entfernt. Gibt es keinen freien Platz mehr, endet der Einkauf.
+- **Plätze:** Jeder Gegner steht auf einem der von Hand gesetzten Punkte `G`/`B` seines Raums (Issue #1012), mindestens `doorDistance` (4 m) vor und `sideDoorDistance` (10 m) neben jeder Tür, die der Raum wirklich hat, und `spacing` (2,5 m) von anderen Gegnern entfernt. Die Auswahl hat einen eigenen Seed-Strom (`SeedStream.EnemyPoints`); Anzahl und Art kommen weiter aus `SeedStream.Enemies`, ein neuer Punkt in einer Vorlage ändert also nur die Plätze. Sind alle Punkte eines Raums belegt oder hat er keine (Bossraum, Testräume), nimmt er ein zufälliges freies Bodenfeld; gibt es auch keins mehr, endet der Einkauf.
 - So sieht derselbe Raum in jedem Durchlauf anders aus. Jeder Kampfraum bekommt **mindestens einen** Gegner. **Gleicher Seed = gleiche Gegner.**
 - Alle Werte stehen in `balance.json` unter `difficulty`; der Balance-Report zeigt Budget und Gegner pro Kampfraum.
 

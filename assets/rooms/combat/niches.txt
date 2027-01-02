@@ -1,17 +1,18 @@
 layout: nodes
 concept: breach
 idea: Two halves meet in a single gap 2 m wide: hold it, or break through it.
+entrance: short
 ####+#######
-#.........k#
+#G......G.k#
 #.##....##u#
-#.#.....#uu#
-#.....C....#
+#G#.G.B.#uu#
+#.G..BCG.B.#
 ######.#####
-#..........#
-+..........+
-#..........#
-#.##....##.#
-#e#.....#..#
+#..G.B.G...#
++...G...G..+
+#..G.G.B...#
+#G##G.G.##G#
+#e#..B.G#G.#
 #b.........#
-#cbk.......#
+#cbkG.....G#
 #######+####

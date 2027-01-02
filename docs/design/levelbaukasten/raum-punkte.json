@@ -1,0 +1,46 @@
+{
+  "title": "Punkte für Gegner und Beute in den Kampfräumen (Issue #1012)",
+  "lines": [
+    "Die Punkte sind von Hand gesetzt. Welche ein Durchlauf benutzt, entscheidet der Seed; in einem Raum stehen 3 bis 11 Gegner. Beute (C) liegt heute nur in Schatz- und Geheimräumen.",
+    "Blau: ruhige Eingangszone hinter jeder möglichen Tür, 6 × 4 m. Dort steht nie ein Gegner. Grundrisse von oben, ein Kästchen ist 2 × 2 m. Das Spiel dreht und spiegelt die Räume."
+  ],
+  "blocks": [
+    {
+      "head": "Kampfräume",
+      "rooms": [
+        {
+          "file": "combat/pillars.txt",
+          "title": "Pfeilerhalle",
+          "concept": "Vier Blöcke",
+          "text": "Zwischen und hinter den Blöcken, in allen Gassen und Ecken.",
+          "now": "6 m",
+          "proposal": "6 m"
+        },
+        {
+          "file": "combat/niches.txt",
+          "title": "Nischenhalle",
+          "concept": "Durchbruch",
+          "text": "Beide Hälften sind besetzt, der Durchlass selbst bleibt frei. Ein Teil steht in den Nischen.",
+          "now": "6 m",
+          "proposal": "6 m"
+        },
+        {
+          "file": "combat/t-crossing.txt",
+          "title": "T-Kreuzung",
+          "concept": "Kreuzung",
+          "text": "Alle drei Arme und die Mitte sind besetzt; Fledermäuse hängen in den Querarmen und über der Mitte.",
+          "now": "6 m",
+          "proposal": "6 m"
+        },
+        {
+          "file": "combat/l-hall.txt",
+          "title": "Winkelhalle",
+          "concept": "Um die Ecken",
+          "text": "An beiden Enden und hinter den Knicken.",
+          "now": "6 m",
+          "proposal": "6 m"
+        }
+      ]
+    }
+  ]
+}

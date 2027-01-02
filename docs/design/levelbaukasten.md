@@ -28,7 +28,7 @@ Für jeden Kampfraum werden vier Fragen beantwortet:
 - Räume entstehen von Hand. Dasselbe Konzept kommt nie zweimal nacheinander: Zwei Kampfräume, die direkt oder über Gänge verbunden sind, bekommen nie dasselbe.
 - Start-, Schatz- und Geheimräume haben kein Kampfkonzept und keine Layout-Art (Wert „keine“). Das geht dem Abnahmekriterium von #1011 vor, soweit es für jede Vorlage eine Layout-Art verlangt.
 - Ein Kampfraum hat mindestens zwei Türplätze, je Tür eine ruhige Eingangszone und eine freie Fläche von 6 × 6 m. Alle Gegner erscheinen auf einmal und verteilt.
-- Kein Gegner-Punkt liegt näher am Rand einer Eingangszone als die größte Strecke, die ein Spieler in der Auftauchzeit zurücklegt, plus 3 m (#1012, noch nicht gebaut). Ist ein Raum dafür zu klein, steht das in der Vorlage, und dort gilt die Laufzeit-Regel aus #987.
+- Kein Gegner-Punkt liegt näher am Rand einer Eingangszone als die größte Strecke, die ein Spieler in der Auftauchzeit zurücklegt, plus 3 m (#1012), zusammen rund 15 m. Ist ein Raum dafür zu klein, steht das in der Vorlage (`entrance: short`), und dort gilt die Laufzeit-Regel aus #987. Das trifft heute auf alle vier Kampfräume zu: Ihre tiefsten Felder liegen 11 bis 20 m hinter der nächsten möglichen Tür.
 - Jede Ebene hat mindestens einen Rundweg.
 
 ### Höhen, Statik, Props, Licht
@@ -71,7 +71,7 @@ Drei Leitsätze für alle Räume, aus einem vom Menschen genannten Video zum Lev
 | --- | --- | --- |
 | Vorlagen | 14 Textdateien, davon 4 Kampfräume ([Übersicht als Bild](levelbaukasten/raum-konzepte.png)); der Generator wählt per Seed, dreht und spiegelt | mehr Räume (#1408, #215) |
 | Konzept und Layout-Art | Zeilen `layout`, `concept` und `idea` in jeder Vorlage ([level-format.md](../level-format.md#raum-vorlagen)); dasselbe Konzept kommt nie zweimal nacheinander (#1011) | |
-| Gegner | alle in einer Welle, auf zufälligen freien Zellen; mindestens 4 m von Türen, 3 m von Spielern, 2,5 m voneinander | von Hand gesetzte Punkte (#1012) |
+| Gegner | alle in einer Welle, auf von Hand gesetzten Punkten ([Übersicht als Bild](levelbaukasten/raum-punkte.png)), der Seed wählt aus (#1012); nie in der Eingangszone, mindestens 4 m von Türen, 3 m von Spielern, 2,5 m voneinander | |
 | Gegnerarten | Ghule und Fledermäuse (höchstens 3 je Raum); der Gruftwächter (Elite, nicht „normal“) nur kurz vor dem Boss | |
 | Nahkampf | keine feste Zahl von Angreifern; ihre Treffer landen nacheinander, aus dem Rücken seltener (`attackTurns` in `assets/balance.json`, #1403) | |
 | Kombo-Nachweis | Kombo-Bonus im Spiel; der Kampf-Bot vergleicht Räume (`fight --room`, #1404) und nutzt mit `--both-hands` beide Hände (#1593) | |
@@ -229,7 +229,7 @@ Noch nicht eingebaut: Sichtbares braucht erst die Abnahme des Menschen. Grundlag
 | `combat/t-crossing` | symmetrisch (Ansatz) | 3, 8 | Umlauf um den Block; Balkenenden mit ungenutztem Türplatz sind leer |
 | `boss/great-hall` | symmetrisch | 4 | sechs gleiche Säulen; dass Gorm sie zerschlägt, ist schon eine Art Konzept. Seit #1585 unterscheiden sich die Seiten im Bild: Westen und Tor erhalten, Osten eingestürzt, Süden Kerker |
 
-Zu Frage 10: Alle vier Kampfräume haben mindestens drei Türplätze und ein freies Feld von 6 × 6 m; eine Eingangszone ist noch nicht festgelegt. Der Bossraum hat absichtlich nur einen Zugang ([ADR 0005](../entscheidungen/0005-ebenen-raeume-durchlauf.md)).
+Zu Frage 10: Alle vier Kampfräume haben mindestens drei Türplätze und ein freies Feld von 6 × 6 m; die Eingangszone hinter jedem Türplatz (6 × 4 m) ist frei von Gegnerpunkten (#1012). Der Bossraum hat absichtlich nur einen Zugang ([ADR 0005](../entscheidungen/0005-ebenen-raeume-durchlauf.md)).
 
 ## Reihenfolge
 
@@ -252,4 +252,4 @@ Ein Raum mit eigener Geschichte bekommt sie als Datei neben seiner Vorlage; das 
 
 ## Offene Punkte
 
-- **Eingangszone:** Ihre Größe ist noch nicht festgelegt; sie wird beim Bau der ersten Räume geklärt (#1012, #1408).
+- **Eingangszone:** 6 m breit und 4 m tief hinter jedem Türplatz (#1012, dieselbe Größe wie in den Proberäumen aus #1408). Vorläufig, bis ein Spieltest etwas anderes zeigt.

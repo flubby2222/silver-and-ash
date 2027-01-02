@@ -1147,7 +1147,7 @@ public sealed record LayoutBalance
 /// <summary>
 /// The spawn budget (issue #157): every combat room buys enemies with a budget - "near" in the combat room nearest to
 /// the start, "far" in the farthest, evenly in between; the boss room has its own. Each kind of enemy costs points, and
-/// weights (also "near" to "far") decide which kind comes next. Enemies stand on random free floor, keeping away from the
+/// weights (also "near" to "far") decide which kind comes next. Enemies stand on the points of their room, keeping away from the
 /// doors and from each other. Every combat room gets at least one enemy.
 /// </summary>
 public sealed record DifficultyBalance

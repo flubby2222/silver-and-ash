@@ -11,7 +11,7 @@ public enum SeedStream
     /// <summary>The level generator: which rooms, where, which way they lie (<c>LevelGenerator</c>).</summary>
     Level,
 
-    /// <summary>Which enemies stand in which room, and on which cells (<c>EnemyPlacement</c>).</summary>
+    /// <summary>Which enemies stand in which room (<c>EnemyPlacement</c>); on which points is <see cref="EnemyPoints"/>.</summary>
     Enemies,
 
     /// <summary>The chests of the treasure and secret rooms: which cell, which lock, which tier (<c>ChestPlacement</c>).</summary>
@@ -88,6 +88,9 @@ public enum SeedStream
 
     /// <summary>When a stronger ghoul leaps (<c>WorldBuilder.Figures</c>, issue #1581); every ghoul gets a seed of its own from it.</summary>
     Leaps,
+
+    /// <summary>Which of the points of a room template its enemies stand on (<c>EnemyPlacement</c>, issue #1012).</summary>
+    EnemyPoints,
 }
 
 /// <summary>
@@ -129,6 +132,7 @@ public static class SeedStreams
         SeedStream.Wardens => (seed * 4691) ^ 0x3A4D_1518,
         SeedStream.Summons => (seed * 7027) ^ 0x6C0D_1567,
         SeedStream.Leaps => (seed * 5639) ^ 0x1EA9_1581,
+        SeedStream.EnemyPoints => (seed * 6121) ^ 0x2F0D_1012,
         _ => throw new ArgumentOutOfRangeException(nameof(stream), stream, "No such seed stream."),
     });
 

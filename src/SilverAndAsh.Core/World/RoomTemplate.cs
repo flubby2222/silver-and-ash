@@ -76,13 +76,19 @@ public sealed class RoomTemplate
     /// <summary>The <see cref="Concept"/> in one sentence (<c>idea: ...</c>), or null for a room without one.</summary>
     public string? Idea { get; private init; }
 
+    /// <summary>
+    /// True for a room too small for its enemies to come out beyond the reach of a player in an entrance zone
+    /// (<c>entrance: short</c>, issue #1012): there some of them still move when the grates fall (issue #987).
+    /// </summary>
+    public bool HasShortEntrance { get; internal init; }
+
     /// <summary>Places on the outer wall where a door may go.</summary>
     public IReadOnlyList<DoorSlot> DoorSlots { get; }
 
-    /// <summary>Cells where a ghoul may start ('G').</summary>
+    /// <summary>The points for enemies on the ground ('G', issue #1012); <see cref="RoomPoint"/> gives them their names.</summary>
     public IReadOnlyList<(int X, int Z)> GhoulSlots { get; }
 
-    /// <summary>Cells above which a bat may hover ('B').</summary>
+    /// <summary>The points above which a bat hovers ('B', issue #1012).</summary>
     public IReadOnlyList<(int X, int Z)> BatSlots { get; }
 
     /// <summary>Cells where a chest may stand ('C'); Chests are placed only in treasure and secret rooms
@@ -119,6 +125,7 @@ public sealed class RoomTemplate
         Layout = layout,
         Concept = concept,
         Idea = idea,
+        HasShortEntrance = HasShortEntrance,
         _fittings = _fittings,
     };
 
@@ -222,6 +229,7 @@ public sealed class RoomTemplate
             Layout = Layout,
             Concept = Concept,
             Idea = Idea,
+            HasShortEntrance = HasShortEntrance,
         };
     }
 }

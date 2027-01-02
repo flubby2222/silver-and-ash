@@ -1,17 +1,18 @@
 layout: field
 concept: blind-corners
 idea: The room bends twice: whoever enters at one end sees the enemies at the other only after the corner.
+entrance: short
 ###+###
 #c....#
 #b....#
-#b....#
-#k.C..#
-#.....#
-#.....########
-#............#
-#............+
-#............#
-#....#####...#
-#s...#   #...#
-#kt..#   #...#
+#b.G..#
+#kGC.G#
+#..B..#
+#G...G########
+#..G...G.B...#
+#G...B....G..+
+#..G...G.G...#
+#B..G#####.G.#
+#sG..#   #...#
+#kt.G#   #...#
 ######   ##+##

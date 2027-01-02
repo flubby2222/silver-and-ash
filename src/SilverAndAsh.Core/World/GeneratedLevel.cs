@@ -34,8 +34,8 @@ public sealed record WellPlan(int X, int Z, int Room);
 /// <param name="Depth">Cells from north to south.</param>
 /// <param name="DistanceFromStart">Rooms to go through on the shortest way from the start room (start = 0).</param>
 /// <param name="FloorCells">The walkable cells of the room - not its walls, not its doors.</param>
-/// <param name="GhoulSlots">Places where a ghoul may start.</param>
-/// <param name="BatSlots">Places above which a bat may hover.</param>
+/// <param name="GhoulSlots">The points for enemies on the ground ('G', issue #1012).</param>
+/// <param name="BatSlots">The points above which a bat hovers ('B', issue #1012).</param>
 /// <param name="ChestSlots">Places where a chest may stand ('C'); none if not given.</param>
 /// <param name="BossSlots">The boss's place ('T'), only in the boss room; none if not given.</param>
 /// <param name="PropSlots">The places for props (issue #1443, <see cref="PropScatter"/>); none if not given.</param>

@@ -14,12 +14,13 @@ namespace SilverAndAsh.Core.World;
 /// </list>
 /// The outer ring of a template is always wall or door slot. Rooms with a single entrance (the boss room) have
 /// exactly one door slot.
-/// 'T' is the boss's place (only in the boss room, at most one). 'G' and 'B' mark places for enemies (not in treasure
-/// and secret rooms; no longer used for spawning), 'C' places for a chest (only in combat,
+/// 'T' is the boss's place (only in the boss room, at most one). 'G' and 'B' are the points for enemies on the ground and
+/// for bats (issue #1012, not in treasure and secret rooms), 'C' places for a chest (only in combat,
 /// treasure and secret rooms; treasure and secret rooms need at least one), 'P' the player start (only in the start room).
 /// Training dummies ('D') are not allowed in rooms. The ceiling height comes from the kind of room, unless the file
 /// names its own above the first row: <c>ceiling: 4.5</c> (metres, issue #1405). There, too, stand what the room is built
 /// around (issue #1011): <c>layout: nodes</c>, <c>concept: breach</c> and <c>idea:</c> with the concept in one sentence.
+/// <c>entrance: short</c> says that the room is too small to keep its enemy points out of a player's reach (issue #1012).
 /// Full description: docs/level-format.md.
 /// </summary>
 public static class RoomTemplateParser
@@ -106,7 +107,7 @@ public static class RoomTemplateParser
 
         return new RoomTemplate(
             name, kind, scan.Cells, scan.Ceiling, doorSlots, scan.GhoulSlots, scan.BatSlots, scan.ChestSlots, scan.PlayerStart,
-            scan.BossSlots, scan.PropSlots).WithConcept(settings.Layout, settings.Concept, settings.Idea);
+            scan.BossSlots, scan.PropSlots) { HasShortEntrance = settings.HasShortEntrance }.WithConcept(settings.Layout, settings.Concept, settings.Idea);
     }
 
     // The settings above the first row, one per line; blank lines around them are not rows.
@@ -166,6 +167,7 @@ public static class RoomTemplateParser
             ["layout"] = ReadLayout,
             ["concept"] = ReadConcept,
             ["idea"] = ReadIdea,
+            ["entrance"] = ReadEntrance,
         }.ToImmutableDictionary(StringComparer.Ordinal);
 
     private const string NoConcept = "none";
@@ -207,6 +209,9 @@ public static class RoomTemplateParser
 
     private static void ReadIdea(RoomSettings settings, string value, RoomKind kind, Func<string, LevelFormatException> error) =>
         settings.Idea = value.Length > 0 ? value : throw error("The idea is empty; say in one sentence what makes the room special.");
+
+    private static void ReadEntrance(RoomSettings settings, string value, RoomKind kind, Func<string, LevelFormatException> error) =>
+        settings.HasShortEntrance = value == "short" ? true : throw error($"'{value}' is no entrance; write 'entrance: short' or leave the line out.");
 
     // Layout, concept and idea only make sense together: all three or none of them.
     private static void CheckConceptIsWhole(RoomSettings settings, HashSet<string> named, string name)
@@ -541,6 +546,8 @@ public static class RoomTemplateParser
         public string? Concept { get; set; }
 
         public string? Idea { get; set; }
+
+        public bool HasShortEntrance { get; set; }
 
         public int Lines { get; set; }
     }
