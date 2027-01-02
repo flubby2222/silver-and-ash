@@ -79,6 +79,20 @@ public class LevelCopyTests
         ["place"] = $"{level.StairsPlace}",
     };
 
+    // Otherwise the copies below could lose something without anybody noticing.
+    [Fact]
+    public void The_level_they_are_made_of_has_one_of_everything()
+    {
+        Assert.Equal([Pillar, Steps, Barrel, Portal], Full.Solids);
+        Assert.Equal([Pillar, Steps, Portal], Full.SolidsInCell(30, 30));   // columns and portals name no extent: in every cell
+        Assert.Equal([Pillar, Barrel, Portal], Full.SolidsInCell(40, 40));
+        Assert.NotEmpty(Full.StraightWayCircles);
+        Assert.Equal([Hole], Full.WallCutouts);
+        Assert.Equal([Lamp], Full.Lights());
+        Assert.Equal([Moss], Full.Layers());
+        Assert.Equal(Place, Full.StairsPlace);
+    }
+
     [Theory]
     [MemberData(nameof(Names))]
     public void A_copy_changes_what_it_is_asked_for_and_keeps_the_rest(string name)

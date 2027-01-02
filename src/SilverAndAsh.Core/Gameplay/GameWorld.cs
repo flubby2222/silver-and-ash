@@ -474,7 +474,7 @@ public sealed partial class GameWorld
     internal IReadOnlyList<CylinderBody> ObstaclesFor(ITarget self) => _enemyObstacles.For(self);
 
     // The level ghouls and Gorm find their way in: EnemyLevel with what stands in their way as walls (EnemyWays).
-    private Level EnemyPaths() => _enemyWays.Map(_enemyLevel, _stairs);
+    internal Level EnemyPaths() => _enemyWays.Map(_enemyLevel, _stairs);
 
     // The level the bats find their way in (issue #1694): EnemyLevel with the cells of the teleporters as walls - the
     // mirrors reach up to where a bat flies. Chests, props and the well are no obstacle for it. A bat whose way begins or

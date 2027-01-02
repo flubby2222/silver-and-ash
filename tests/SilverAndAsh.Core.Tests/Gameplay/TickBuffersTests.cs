@@ -78,6 +78,16 @@ public class TickBuffersTests
         var kinds = typeof(GameWorld).Assembly.GetTypes().Where(type => type is { IsClass: true, IsAbstract: false } && type.IsAssignableTo(typeof(IEnemy)));
         Assert.Empty(kinds.Except(world.Enemies.Select(enemy => enemy.GetType())));
 
+        AssertInTheWayOfEachOther(world);
+
+        // Whoever can no longer be hit is in nobody's way.
+        world.Ghouls[1].TakeDamage(10_000, []);
+        Assert.False(world.Ghouls[1].IsHittable);
+        AssertInTheWayOfEachOther(world);
+    }
+
+    private static void AssertInTheWayOfEachOther(GameWorld world)
+    {
         foreach (var self in world.Targets)
         {
             CylinderBody[] expected =

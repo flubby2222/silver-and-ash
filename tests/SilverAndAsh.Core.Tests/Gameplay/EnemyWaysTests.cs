@@ -1,5 +1,6 @@
 using System.Numerics;
 using SilverAndAsh.Core.Gameplay;
+using SilverAndAsh.Core.Input;
 using SilverAndAsh.Core.World;
 
 namespace SilverAndAsh.Core.Tests.Gameplay;
@@ -119,6 +120,17 @@ public class EnemyWaysTests
         Assert.Equal([(3, 2)], Walls(ways.Map(furnished, null)));
         ways.Forget();
         Assert.Empty(Walls(ways.Map(Hall, null)));
+    }
+
+    [Fact]
+    public void In_the_world_a_door_that_opens_is_open_in_it_too()
+    {
+        var world = new GameWorld(LevelParser.Parse("#P#\n#.#\n#.#"), 1, Balance.Default, [new LevelDoor(1, 1, 0, 1, RoomSide.South)]);
+        Assert.True(world.EnemyPaths()[1, 1].IsSolid);
+
+        world.Tick(PlayerInput.None with { Interact = true });
+
+        Assert.False(world.EnemyPaths()[1, 1].IsSolid);
     }
 
     // Enemies keep the map they were given until their next turn.
