@@ -54,7 +54,7 @@ Der Report baut viele Ebenen genau wie das Spiel (Standard 500 Seeds) und zeigt,
 - Räume;
 - Gegner und Gegner-HP;
 - erreichte Stufe;
-- Silber;
+- Silber nach Quelle (#1886);
 - Schlüssel gegen Schlösser;
 - Kisten je Stufe;
 - Ausrüstung aus Kisten (erwartet) und von Gorm;
@@ -85,13 +85,46 @@ dotnet run --project tools/SilverAndAsh.BalanceReport -- --compare meine-werte.j
 Das zeigt `assets/balance.json` (A) neben der Kopie (B) und den Unterschied B - A.
 
 **So liest man ihn:**
-- **Anzahlen** (Räume, Gegner, Kisten, Schlösser) sind exakt.
+- **Anzahlen** (Räume, Gegner, Kisten, Schlösser, Stücke aus Kisten und von Gorm) sind exakt.
 - **Alles mit Zufall** (Silber und Schlüssel von Gegnern, Phiolen) ist ein **Erwartungswert**: Chance × Anzahl.
 - **Die Zeit ist eine grobe Schätzung:** jedes Bodenfeld einmal mit voller Geschwindigkeit durchlaufen, jeden Gegner nur mit der Klinge besiegt. Zum Abgleich dient `runs.log`. Der erste Abgleich (15.11.): Schätzung 6,5 min, gespielt 6:11.
 
 Die Berechnung steht in [`BalanceReport.cs`](../src/SilverAndAsh.Core/Balancing/BalanceReport.cs), das Tool in [`tools/SilverAndAsh.BalanceReport`](../tools/SilverAndAsh.BalanceReport/Program.cs). Das Tool gehört nicht zum Release.
 
-Für die Beute über viele Seeds (Waffen, Gegenstände, Silber je Quelle) gibt es [`tools/SilverAndAsh.LootReport`](../tools/SilverAndAsh.LootReport/Program.cs); Aufruf und Grenzen stehen in der Beute-Messung unten.
+Für die Beute über viele Seeds (Waffen, Gegenstände, Silber je Quelle) gibt es [`tools/SilverAndAsh.LootReport`](../tools/SilverAndAsh.LootReport/Program.cs); Aufruf siehe unten unter „Silber und Beute je Quelle“.
+
+### Silber und Beute je Quelle (#1886)
+
+Beide Berichte zeigen, was auf einer Ebene wirklich zu holen ist. Stand 02.01.2027, `assets/balance.json` unverändert.
+
+**Zeilen im Balance-Report** (Gruppe *Silver*): *From enemies*, *In props in rooms*, *In props in Gorm's hall*, *From Gorm* und die Summe *All sources, all taken*. *Total* bleibt wie früher nur das Gegner-Silber, *In breakable props, all broken* die Summe aller Behälter. Gorms zweites Stück (#1042) zählt in *From Gorm* der Gruppe *Equipment* mit; die Regel ist die des Spiels (`LootPlan`). Eine Kiste deckt nur eine Art ab; fehlt eine Art, gibt Gorm sie als sein einziges Stück. Ein zweites Stück gibt er nur, wenn **keine** Kiste außerhalb der Geheimräume Ausrüstung gibt. Mit den Standardwerten kommt das in 1000 Seeds nie vor, weil die Schatzraum-Kisten immer Ausrüstung geben (#1568).
+
+**Beute-Report:** `dotnet run -c Release --project tools/SilverAndAsh.LootReport -- --seeds 1..1000` (Optionen: `[balance.json] [--seeds N | A..B] [--format md|csv] [--out Datei]`). Er spielt je Seed die echte Ebene: alle Gegner, alle Räume mit ihren Kisten, Gorm, dann jeden zerbrechlichen Behälter (Räume, danach Halle) und zuletzt Sirius' Relief, bis er leer ist. Neu sind die Quellen *Props in rooms* und *Props in Gorm's hall*, die Tabelle *Silver per run by source*, *Runs that find a piece* (je Stück: aus Kisten und von Gorm, aus dem Brunnen, aus beidem) und die Brunnen-Zahlen. Rund 1,5 min für 1000 Seeds.
+
+**Bewusst nicht gezählt** (steht auch in der Ausgabe beider Werkzeuge):
+- Kisten geben kein Silber (#1304), Armbrust-Skelette auch nicht; die vom Gruftwächter gerufenen Ghule lassen nichts fallen.
+- Der Brunnen ist keine Quelle: Preis und Stück stehen getrennt. Der Report wirft erst am Ende, zieht also aus dem, was Kisten und Gorm übrig ließen; wer früher wirft, nimmt ihnen das Stück weg.
+- Gorms Extra-Silber bei leerem Topf kennt nur der Beute-Report.
+- Nicht gespielt: der Händler (gibt es noch nicht), ausgelassene Kisten oder Behälter, eine andere Reihenfolge.
+
+**Vorher und nachher über 1000 Seeds** (Standardwerte):
+
+| Silber je Ebene (Mittel) | Vorher | Nachher |
+|---|---:|---:|
+| Gegner | 89,8 | 89,8 |
+| Behälter in Räumen | im Beute-Report nicht gezählt | 48,0 |
+| Gorm | im Balance-Report nicht gezählt, sonst 125,0 | 125,0 |
+| Behälter in Gorms Halle | im Beute-Report nicht gezählt | 3,0 |
+| **Alles** (Beute-Report; Min / Median / Max) | 214,8 (166 / 215 / 272) | **265,8 (201 / 266 / 332)** |
+| Balance-Report, *All sources* (Erwartungswert) | gab es nicht | 266 |
+
+| Legendary (Peitsche), Anteil der Läufe | |
+|---|---:|
+| aus Kisten und von Gorm | 14,9 % |
+| aus Sirius' Relief | 2,3 % |
+| aus beidem | 17,2 % |
+
+Der Brunnen steht in 815 von 1000 Läufen, nimmt im Schnitt 1,75 Würfe und 43,7 Silber (je Lauf, auch ohne Brunnen gerechnet) und gibt in 566 Läufen ein Stück. Gegner und Behälter in Räumen bezahlen in jedem der 1000 Läufe alle Würfe, auch ohne Gorms Silber.
 
 ## Spielzeit ablesen (#963)
 
