@@ -61,15 +61,17 @@ public class AttackTallyTests
         Assert.Equal($"skeleton shot {announced}/{hits}", tally.Text());
     }
 
-    // The way to Gorm, with a player who lasts: hits of the chain in the middle of a swing, and of the bat's spit.
+    // The way to Gorm, with a player who lasts: hits of the chain in the middle of a swing, of the bat's spit and of a
+    // crossbow bolt. Whether a bolt hits depends on the seed: none did with seed 1 (issue #1012).
     [Fact]
     public void OnTheWayToGorm_EveryHitIsCounted_ForTheOneThatDealtIt()
     {
+        const int seed = 8;
         var zero = new LevelZero(RoomTemplateParser.LoadAll(RepositoryFiles.Find("assets/rooms")));
         var mode = new FightMode { Balance = Tough, Reactions = [2f] };
-        var result = mode.Fight(zero, 1, WeaponKind.Pistol, new Report());
+        var result = mode.Fight(zero, seed, WeaponKind.Pistol, new Report());
 
-        var world = zero.NewRun(1, Tough);
+        var world = zero.NewRun(seed, Tough);
         FightMode.GiveStartWeapon(world, WeaponKind.Pistol);
         var play = new Play(world, new Report(), "test");
         var bot = new FightBot(play, WeaponKind.Pistol, Tough, reaction: 2f);
@@ -80,6 +82,7 @@ public class AttackTallyTests
 
         Assert.True(result.Attacks.Of("Gorm swing").Hit > 0, result.Attacks.Text());
         Assert.True(result.Attacks.Of("bat spit").Hit > 0, result.Attacks.Text());
+        Assert.True(result.Attacks.Of("skeleton shot").Hit > 0, result.Attacks.Text());
         // Issue #334: the bolt of a crossbow skeleton is a projectile too, and counts for the skeleton (see the test above).
         Assert.Equal(play.Events.OfType<ProjectileHitPlayer>().Count(hit => hit.Kind == ProjectileKind.BloodBolt), result.Attacks.Of("bat spit").Hit);
         Assert.Equal(play.Events.OfType<ProjectileHitPlayer>().Count(hit => hit.Kind == ProjectileKind.CrossbowBolt), result.Attacks.Of("skeleton shot").Hit);
