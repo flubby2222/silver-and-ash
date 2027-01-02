@@ -159,23 +159,21 @@ public class PodiumWayTests
     }
 
     // The cells a player gets to from the door: from cell to neighbour, up by no more than the highest ledge they get onto,
-    // down any way, and only where there is room to stand.
+    // down any way, and only where there is room to stand. Straight neighbours only: whoever gets diagonally somewhere gets
+    // there over one of the two between, and between two walls no player squeezes through.
     private static HashSet<(int X, int Z)> PlayerCells(Level level, (int X, int Z) door, float ledge)
     {
         var reached = new HashSet<(int X, int Z)> { door };
         var next = new Queue<(int X, int Z)>([door]);
         while (next.TryDequeue(out var from))
         {
-            for (var z = from.Z - 1; z <= from.Z + 1; z++)
+            foreach (var (x, z) in ((int, int)[])[(from.X + 1, from.Z), (from.X - 1, from.Z), (from.X, from.Z + 1), (from.X, from.Z - 1)])
             {
-                for (var x = from.X - 1; x <= from.X + 1; x++)
+                var cell = level[x, z];
+                if (!cell.IsSolid && cell.FloorHeight - level[from.X, from.Z].FloorHeight <= ledge
+                    && cell.CeilingHeight - cell.FloorHeight >= BodySizes.Player.Height && reached.Add((x, z)))
                 {
-                    var cell = level[x, z];
-                    if (!cell.IsSolid && cell.FloorHeight - level[from.X, from.Z].FloorHeight <= ledge
-                        && cell.CeilingHeight - cell.FloorHeight >= BodySizes.Player.Height && reached.Add((x, z)))
-                    {
-                        next.Enqueue((x, z));
-                    }
+                    next.Enqueue((x, z));
                 }
             }
         }
