@@ -40,6 +40,17 @@ public class ShowroomRecordingTests
     }
 
     [Fact]
+    public void No_building_block_needs_another_one_to_have_run_before_it()
+    {
+        // Issue #748: with the blocks in reverse order only the order of the lines may change, not one line itself.
+        var usual = Recording(ShowroomLayout.Build());
+        var reversed = Recording(ShowroomLayout.BuildOutOfOrder());
+
+        Assert.NotEqual(usual, reversed);                                       // the blocks did run the other way round
+        Assert.Equal(usual.Order(StringComparer.Ordinal), reversed.Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
     public void The_recording_shows_each_cell_and_look()
     {
         // The map in the recording is read by eye: one letter per cell. These are its keys.

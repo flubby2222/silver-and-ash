@@ -75,8 +75,8 @@ public class LongestStillSpellsTests
     public void A_kind_without_a_spell_prints_zero_ticks_and_no_seed()
     {
         Assert.Equal(
-            "stuck: Gorm: 0 watched, longest still without an attack 0 ticks, hangs from 900 ticks",
-            new LongestStillSpells().Line("Gorm", watched: 0, threshold: 900));
+            $"stuck: Gorm: 0 watched, longest still without an attack 0 ticks, hangs from {GhoulThreshold} ticks",
+            new LongestStillSpells().Line("Gorm", watched: 0, threshold: GhoulThreshold));
     }
 
     [Fact]
@@ -102,6 +102,31 @@ public class LongestStillSpellsTests
     public void A_missing_spell_is_refused()
     {
         Assert.Throws<ArgumentNullException>(() => new LongestStillSpells().Record(null!));
+    }
+
+    [Fact]
+    public void The_line_tells_the_pressed_ticks_of_the_longest_spell_apart()
+    {
+        var spells = new LongestStillSpells();
+
+        spells.Record(new StillSpell("ghoul", 11, "room 4 at the door", 17, GhoulThreshold - 4, GhoulThreshold) { Pressed = 170 });
+
+        Assert.Equal(
+            $"stuck: ghoul: 1 watched, longest still without an attack {GhoulThreshold - 4} ticks, 170 of them pressed against another enemy (ghoul 17, seed 11, room 4 at the door), hangs from {GhoulThreshold} ticks (4 short)",
+            spells.Line("ghoul", watched: 1, GhoulThreshold));
+    }
+
+    // The threshold handed to Line is for a kind without a spell: with one, "hangs from" and "short" are the spell's own.
+    [Fact]
+    public void The_line_of_a_spell_names_the_threshold_the_spell_was_measured_by()
+    {
+        var spells = new LongestStillSpells();
+
+        Stand(spells, seed: 11, "room 4 at the door", enemyId: 17, GhoulThreshold - 4);
+
+        Assert.EndsWith(
+            $"hangs from {GhoulThreshold} ticks (4 short)",
+            spells.Line("ghoul", watched: 1, GhoulThreshold + 60), StringComparison.Ordinal);
     }
 
     // One enemy standing still: the bot records the spell every tick while it grows, 0, 1, ... ticks.

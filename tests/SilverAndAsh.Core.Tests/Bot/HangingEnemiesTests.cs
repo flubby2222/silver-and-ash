@@ -184,6 +184,78 @@ public class HangingEnemiesTests
         Assert.Equal(0, hall.Report.Findings);
     }
 
+    // The line about the longest still spell names the seed to play again (issue #699): the seed, not the room.
+    [Fact]
+    public void TheLongestSpellOfAnArena_NamesItsSeedAndItsRoom()
+    {
+        const int seed = 11;
+        var zero = new LevelZero(RoomTemplateParser.LoadAll(RepositoryFiles.Find("assets/rooms")));
+        var room = zero.NewRun(seed, Play.Balance).Rooms.First(each => each.Kind == RoomKind.Combat && each.Index != seed);
+        var mode = new HangingEnemies();
+
+        mode.InArena(zero, seed, room.Index, new Report(), new HangingEnemies.Seen());
+
+        var longest = mode.Longest("ghoul");
+        Assert.NotNull(longest);
+        Assert.Equal(seed, longest.Seed);
+        Assert.StartsWith($"room {room.Index} ", longest.Place, StringComparison.Ordinal);
+    }
+
+    // A ghoul waits 100 ticks pressed against one that strikes, then the front one is gone: the wait counts into its still
+    // spell as before, and is told apart (issue #708).
+    [Fact]
+    public void TheTicksPressedAgainstAnother_AreToldApartInTheLongestSpell()
+    {
+        const int pressed = 100;
+        var hall = HallWith(ghouls: 2);
+        var (front, back) = (hall.World.Ghouls[0], hall.World.Ghouls[1]);
+        var post = hall.At(4f + front.Body.Radius + back.Body.Radius - 0.02f);
+        var mode = new HangingEnemies();
+
+        mode.Stand(
+            hall.Play, hall.Report, new HangingEnemies.Place(1, "test"), "hall", hall.Room, new HangingEnemies.Seen(),
+            tick =>
+            {
+                Play.PlaceEnemyAt(front, tick < pressed ? hall.At(4f) : hall.At(-6f, 4f));
+                Play.PlaceEnemyAt(back, post);
+                return PlayerInput.None;
+            });
+
+        var longest = mode.Longest("ghoul");
+        Assert.NotNull(longest);
+        Assert.Equal(back.Id, longest.EnemyId);
+        Assert.Equal(longest.Threshold - 1, longest.Ticks);
+        Assert.InRange(longest.Pressed, pressed - 5, pressed);
+    }
+
+    // The count starts anew with the still spell: a ghoul that moved on after waiting carries nothing of it over.
+    [Fact]
+    public void TheTicksPressedBeforeItMovedOn_DoNotCountIntoTheNextSpell()
+    {
+        const int pressed = 100;
+        var hall = HallWith(ghouls: 2);
+        var (front, back) = (hall.World.Ghouls[0], hall.World.Ghouls[1]);
+        var post = hall.At(4f + front.Body.Radius + back.Body.Radius - 0.02f);
+        var mode = new HangingEnemies();
+
+        mode.Stand(
+            hall.Play, hall.Report, new HangingEnemies.Place(1, "test"), "hall", hall.Room, new HangingEnemies.Seen(),
+            tick =>
+            {
+                // The one in front moves a tick later: of two spells of the same length the earlier one is kept, and it
+                // is the spell of the one behind the test is about.
+                Play.PlaceEnemyAt(front, tick <= pressed ? hall.At(4f) : hall.At(-6f, -4f));
+                Play.PlaceEnemyAt(back, tick < pressed ? post : hall.At(-6f, 4f));
+                return PlayerInput.None;
+            });
+
+        var longest = mode.Longest("ghoul");
+        Assert.NotNull(longest);
+        Assert.Equal(back.Id, longest.EnemyId);
+        Assert.True(longest.Ticks > pressed, $"the spell after the move is too short to tell: {longest.Ticks} ticks");
+        Assert.Equal(0, longest.Pressed);
+    }
+
     [Theory]
     [InlineData(2f, null, true)] // nearer to the player
     [InlineData(4f, null, false)] // farther and has not attacked

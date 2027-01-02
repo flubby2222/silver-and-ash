@@ -40,7 +40,11 @@ public sealed record LootPiece(string Source, Equipment Piece, ChestPlan? Chest)
 /// <param name="ChestsOpened">Chests the measurement could open (all of them, unless something blocks the way).</param>
 /// <param name="TreasureLocks">Locks in treasure rooms: locked doors into one and locked chests in one (issue #974).</param>
 /// <param name="Locks">All locks of the level: locked doors and locked chests, wherever they are (issue #1811).</param>
-public sealed record LootRun(int Seed, IReadOnlyDictionary<string, LootTotals> BySource, IReadOnlyList<LootPiece> Pieces, int Chests, int ChestsOpened, int TreasureLocks = 0, IReadOnlyDictionary<ItemTier, int>? ChestsByTier = null, int LockedChests = 0, int Locks = 0)
+/// <param name="HasWell">Whether the level has Sirius' Relief (issue #1886).</param>
+/// <param name="WellThrows">Throws into Sirius' Relief until it gave a piece or ran dry.</param>
+/// <param name="WellSilver">Silver those throws cost.</param>
+/// <param name="WellGift">The piece Sirius' Relief gave, or null. It comes on top of the level's loot, so it is in no source.</param>
+public sealed record LootRun(int Seed, IReadOnlyDictionary<string, LootTotals> BySource, IReadOnlyList<LootPiece> Pieces, int Chests, int ChestsOpened, int TreasureLocks = 0, IReadOnlyDictionary<ItemTier, int>? ChestsByTier = null, int LockedChests = 0, int Locks = 0, bool HasWell = false, int WellThrows = 0, int WellSilver = 0, Equipment? WellGift = null)
 {
     /// <summary>Everything the run gave, all sources together.</summary>
     public LootTotals Total => BySource.Values.Aggregate(LootTotals.None, (sum, totals) => sum.Plus(totals));
@@ -57,14 +61,17 @@ public sealed record LootSummary(string Source, string Metric, int Min, double M
 /// The loot report (issue #974): what a run really gives in loot, over many seeds. Nothing is worked out with a formula:
 /// every seed builds its level with <see cref="LevelZero.NewRun"/> and the world plays the loot rules itself - the
 /// enemies are beaten (their drops come from the world's drop rules), every room is entered so that it clears and its
-/// chest rises, every chest is opened with F at the chest (key, lid, loot pool), and last Gorm falls. All chance comes
-/// from the seed in the world, so the same seeds give the same report.
+/// chest rises, every chest is opened with F at the chest (key, lid, loot pool), Gorm falls, every breakable prop is
+/// broken - first those of the rooms, then those of Gorm's hall - and last a player who can pay throws into Sirius'
+/// Relief until it is dry (issue #1886). All chance comes from the seed in the world, so the same seeds give the same
+/// report.
 /// <para>
 /// What it does not show: a real run's loot depends on how it is played - which enemies are beaten in which order
 /// (the silver rolls share one stream), which chests are opened in which order (the loot pool gives each piece once, so
-/// the order changes who gets what) and whether the player gets to all of it. Here every enemy is beaten first (the
-/// order of the world's lists), then the rooms are visited in room order with their chests, Gorm comes last, and every
-/// chest has a key.
+/// the order changes who gets what), whether the player throws into Sirius' Relief before Gorm falls (then its piece is
+/// gone from the pool for him) and whether the player gets to all of it. Here every enemy is beaten first (the order of
+/// the world's lists), then the rooms are visited in room order with their chests, Gorm comes after them, and every
+/// chest has a key. Ghouls a crypt warden calls never rise here; they drop nothing anyway.
 /// </para>
 /// </summary>
 public static class LootReport
@@ -74,9 +81,11 @@ public static class LootReport
     public const string TreasureChests = "Treasure room chests";
     public const string SecretChests = "Secret room chests";
     public const string Gorm = "Gorm";
+    public const string RoomProps = "Props in rooms";
+    public const string HallProps = "Props in Gorm's hall";
 
-    /// <summary>All sources, in the order of the report.</summary>
-    public static IReadOnlyList<string> Sources { get; } = [Enemies, ClearedRooms, TreasureChests, SecretChests, Gorm];
+    /// <summary>All sources of the level's loot, in the order of the report. Sirius' Relief is none: it costs silver and gives on top.</summary>
+    public static IReadOnlyList<string> Sources { get; } = [Enemies, ClearedRooms, TreasureChests, SecretChests, Gorm, RoomProps, HallProps];
 
     /// <summary>The label of the total over all sources.</summary>
     public const string All = "All together";
@@ -95,7 +104,8 @@ public static class LootReport
     private static readonly PlayerInput Interact = PlayerInput.None with { Interact = true };
 
     /// <summary>The runs of the seeds <paramref name="first"/> .. <paramref name="last"/> (both included), in seed order.</summary>
-    public static IReadOnlyList<LootRun> Run(IReadOnlyList<RoomTemplate> templates, Balance balance, int first, int last)
+    /// <param name="withPropsAndWell">False leaves out the props and Sirius' Relief, see <see cref="Measure"/>.</param>
+    public static IReadOnlyList<LootRun> Run(IReadOnlyList<RoomTemplate> templates, Balance balance, int first, int last, bool withPropsAndWell = true)
     {
         ArgumentNullException.ThrowIfNull(templates);
         ArgumentNullException.ThrowIfNull(balance);
@@ -104,12 +114,17 @@ public static class LootReport
         // Every seed has its own world and shares nothing, so they run side by side; AsOrdered keeps the seed order.
         var levelZero = new LevelZero(templates);
         return Enumerable.Range(first, last - first + 1).AsParallel().AsOrdered()
-            .Select(seed => Measure(levelZero.NewRun(seed, balance)))
+            .Select(seed => Measure(levelZero.NewRun(seed, balance), withPropsAndWell))
             .ToList();
     }
 
     /// <summary>Plays the loot of <paramref name="world"/> (a fresh run) as described for the class and reports what dropped.</summary>
-    public static LootRun Measure(GameWorld world)
+    /// <param name="withPropsAndWell">
+    /// False ends after Gorm: no prop is broken and nothing is thrown into Sirius' Relief, so their sources stay empty and
+    /// <see cref="LootRun.WellGift"/> null. For a caller that reads none of that and plays many seeds (it saves time); all
+    /// that came before is the same either way.
+    /// </param>
+    public static LootRun Measure(GameWorld world, bool withPropsAndWell = true)
     {
         ArgumentNullException.ThrowIfNull(world);
         var tally = new Tally(world);
@@ -141,6 +156,20 @@ public static class LootReport
             tally.Step(Gorm, ticks: 3);
         }
 
+        if (!withPropsAndWell)
+        {
+            return tally.ToRun();
+        }
+
+        // 4. Every breakable prop. A piece counts where it stood at the start.
+        var hall = world.Rooms.Where(room => room.Kind == RoomKind.Boss).SelectMany(room => room.Cells).ToHashSet();
+        var inHall = world.Props.Where(piece => hall.Contains(Level.ToGrid(piece.Prop.Centre.X, piece.Prop.Centre.Y))).Select(piece => piece.Id).ToHashSet();
+        tally.BreakAll(RoomProps, piece => !inHall.Contains(piece.Id));
+        tally.BreakAll(HallProps, piece => inHall.Contains(piece.Id));
+
+        // 5. Sirius' Relief, last, so that its piece takes nothing away from the chests and Gorm.
+        tally.UseWell();
+
         return tally.ToRun();
     }
 
@@ -164,6 +193,8 @@ public static class LootReport
         private readonly Dictionary<string, LootTotals> _by = Sources.ToDictionary(source => source, _ => LootTotals.None);
         private readonly List<LootPiece> _pieces = [];
         private int _opened;
+        private int _wellThrows;
+        private Equipment? _wellGift;
 
         public void Step(string source, int ticks = 1, ChestPlan? chest = null)
         {
@@ -177,7 +208,7 @@ public static class LootReport
         /// <summary>Opens <paramref name="chest"/> with F, as a player would: stands in front of it, looks at it, has a key.</summary>
         public void Open(Chest chest, string source)
         {
-            if (!StandInFront(chest))
+            if (!StandInFront(chest, chest.Position, Chest.Height, 0.9f))
             {
                 return;
             }
@@ -199,9 +230,69 @@ public static class LootReport
             Step(source, ticks: Chest.TotalOpeningTicks(chest.HadLock), chest.Plan);
         }
 
+        /// <summary>
+        /// Breaks every breakable prop of <paramref name="mine"/> by the world's own rule for a hit (silver, and what stood
+        /// on it falls), and lets the world tick until all of them have come down and are broken, too.
+        /// </summary>
+        public void BreakAll(string source, Func<PropPiece, bool> mine)
+        {
+            var left = world.Props.Where(piece => mine(piece) && piece.Prop.Kind.Breaks).ToList();
+            for (var tick = 0; left.Exists(piece => piece.Condition != PropCondition.Broken); tick++)
+            {
+                if (tick >= SimulationClock.SecondsToTicks(60))
+                {
+                    throw new InvalidOperationException($"Seed {world.Seed}: a prop of '{source}' does not break.");
+                }
+
+                // What is broken here is told outside a tick, behind the events already counted.
+                var told = world.Events.Count;
+                foreach (var piece in left.Where(piece => piece.IsStanding))
+                {
+                    world.HitAtOnce(piece, piece.HitsToBreak, Vector3.UnitZ);
+                }
+
+                Count(source, null, told);
+                Step(source);
+            }
+        }
+
+        /// <summary>
+        /// Throws into Sirius' Relief with F, as a player who can always pay would, until it gave a piece, ran dry or has
+        /// nothing left to give.
+        /// </summary>
+        public void UseWell()
+        {
+            if (world.Well is not { } well
+                || !StandInFront(well, well.Position, WellOfSirius.Height, well.Radius + BodySizes.Player.Radius))
+            {
+                return;
+            }
+
+            var player = world.Player;
+            for (var tick = 0; !well.IsSpent && tick < SimulationClock.SecondsToTicks(60); tick++)
+            {
+                if (well.IsBusy)
+                {
+                    world.Tick(PlayerInput.None);
+                    continue;
+                }
+
+                player.AddSilver(Math.Max(0, well.Price - player.Silver));
+                if (!well.OfferFor(player).IsPossible)
+                {
+                    return;
+                }
+
+                world.Tick(Interact);
+                _wellThrows += world.Events.OfType<WellOfSiriusUsed>().Count();
+                _wellGift ??= world.Events.OfType<WellOfSiriusGave>().FirstOrDefault()?.Piece;
+            }
+        }
+
         public LootRun ToRun() => new(world.Seed, _by, _pieces, world.Chests.Count, _opened, TreasureLocks(),
             world.Chests.GroupBy(chest => chest.Plan.Tier).ToDictionary(group => group.Key, group => group.Count()),
-            world.Chests.Count(chest => chest.Plan.IsLocked), AllLocks());
+            world.Chests.Count(chest => chest.Plan.IsLocked), AllLocks(),
+            world.Well is not null, _wellThrows, _wellThrows * (world.Well?.Price ?? 0), _wellGift);
 
         // Counted from the world itself, too, so the report checks the key cap (issue #1811) against its own count.
         private int AllLocks() =>
@@ -215,15 +306,15 @@ public static class LootReport
             return doors + world.Chests.Count(chest => chest.Plan.IsLocked && treasure.Contains(chest.Plan.Room));
         }
 
-        // Tries the four sides, 0.9 m away (still inside the chest's cell): the first one from which F would use this chest.
-        private bool StandInFront(Chest chest)
+        // Tries the four sides, `distance` metres away: the first one from which F would use this thing.
+        private bool StandInFront(IInteractable thing, Vector3 position, float height, float distance)
         {
-            foreach (var step in new[] { new Vector3(0f, 0f, 0.9f), new Vector3(0f, 0f, -0.9f), new Vector3(0.9f, 0f, 0f), new Vector3(-0.9f, 0f, 0f) })
+            foreach (var step in new[] { Vector3.UnitZ, -Vector3.UnitZ, Vector3.UnitX, -Vector3.UnitX })
             {
                 var player = world.Player;
-                player.PlaceAt(chest.Position + step);
-                LookAt(player, chest.Position + new Vector3(0f, Chest.Height / 2f, 0f));
-                if (ReferenceEquals(world.InteractionTarget(player), chest))
+                player.PlaceAt(position + (step * distance));
+                LookAt(player, position + new Vector3(0f, height / 2f, 0f));
+                if (ReferenceEquals(world.InteractionTarget(player), thing))
                 {
                     return true;
                 }
@@ -242,9 +333,9 @@ public static class LootReport
         }
 
         // Adds what this tick's events say dropped. Silver, keys and consumables of a source are what its events say.
-        private void Count(string source, ChestPlan? chest)
+        private void Count(string source, ChestPlan? chest, int from = 0)
         {
-            foreach (var found in world.Events)
+            foreach (var found in world.Events.Skip(from))
             {
                 var add = found switch
                 {
@@ -338,7 +429,11 @@ public static class LootReport
             text.AppendLine();
         }
 
+        AppendSilver(text, summary);
         AppendExtras(text, runs);
+        AppendPieceShares(text, runs);
+        AppendWell(text, runs);
+        AppendScope(text);
         return text.ToString();
     }
 
@@ -372,6 +467,9 @@ public static class LootReport
             text.Append("| ").Append(origin.Name).Append(" | ")
                 .AppendJoin(" | ", tiers.Select(tier => from.Count(piece => piece.Piece.Tier == tier).ToString(culture))).AppendLine(" |");
         }
+
+        text.Append("| ").Append(WellOfSirius.Name).Append(" (on top) | ")
+            .AppendJoin(" | ", tiers.Select(tier => runs.Count(run => run.WellGift?.Tier == tier).ToString(culture))).AppendLine(" |");
 
         var chests = runs.Select(run => run.Chests).Order().ToList();
         text.AppendLine().AppendLine(string.Create(culture, $"Chests per run: min {chests[0]}, median {chests[chests.Count / 2]}, max {chests[^1]}; opened {runs.Sum(run => run.ChestsOpened)} of {runs.Sum(run => run.Chests)}.")).AppendLine();
@@ -410,5 +508,75 @@ public static class LootReport
             text.Append("| ").Append(name).Append(" | ").Append(Seeds(runs.OrderBy(of).ThenBy(run => run.Seed)))
                 .Append(" | ").Append(Seeds(runs.OrderByDescending(of).ThenBy(run => run.Seed))).AppendLine(" |");
         }
+    }
+
+    // Issue #1886: all silver of a run on one screen, by source, with what is there to spend before Gorm falls.
+    private static void AppendSilver(StringBuilder text, IReadOnlyList<LootSummary> summary)
+    {
+        if (summary.Count == 0)
+        {
+            return;
+        }
+
+        var culture = CultureInfo.InvariantCulture;
+        text.AppendLine("**Silver per run by source** (everything picked up)").AppendLine();
+        text.AppendLine("| Source | Min | Median | Max | Mean |").AppendLine("|---|---:|---:|---:|---:|");
+        foreach (var source in new[] { Enemies, RoomProps, Gorm, HallProps, All })
+        {
+            var row = summary.Single(each => each.Source == source && each.Metric == "Silver");
+            text.AppendLine(string.Create(culture, $"| {source} | {row.Min} | {row.Median:0.#} | {row.Max} | {row.Mean:0.0#} |"));
+        }
+
+        text.AppendLine();
+    }
+
+    // Issue #1886: how often a run finds each piece, and any Legendary one - from the level's loot, from Sirius' Relief, or either.
+    private static void AppendPieceShares(StringBuilder text, IReadOnlyList<LootRun> runs)
+    {
+        var culture = CultureInfo.InvariantCulture;
+        string Share(Func<LootRun, bool> has) => string.Create(culture, $"{runs.Count(has) / (double)Math.Max(1, runs.Count):P1}");
+        void Row(string name, string tier, Func<Equipment, bool> wanted)
+        {
+            bool InLevel(LootRun run) => run.Pieces.Any(piece => wanted(piece.Piece));
+            bool FromWell(LootRun run) => run.WellGift is { } gift && wanted(gift);
+            text.AppendLine($"| {name} | {tier} | {Share(InLevel)} | {Share(FromWell)} | {Share(run => InLevel(run) || FromWell(run))} |");
+        }
+
+        text.AppendLine("**Runs that find a piece**").AppendLine();
+        text.AppendLine($"| Piece | Tier | Chests and Gorm | {WellOfSirius.Name} | Either |").AppendLine("|---|---|---:|---:|---:|");
+        Row("Any Legendary piece", nameof(ItemTier.Legendary), piece => piece.Tier == ItemTier.Legendary);
+        foreach (var equipment in Equipment.All.OrderByDescending(piece => piece.Tier))
+        {
+            Row(equipment.Name, equipment.Tier.ToString(), piece => piece == equipment);
+        }
+
+        text.AppendLine();
+    }
+
+    // Issue #1886: what Sirius' Relief takes and gives. Its silver is not taken off the tables above.
+    private static void AppendWell(StringBuilder text, IReadOnlyList<LootRun> runs)
+    {
+        if (runs.Count == 0)
+        {
+            return;
+        }
+
+        var culture = CultureInfo.InvariantCulture;
+        text.Append("**").Append(WellOfSirius.Name).AppendLine(" (a player who can pay throws until it is dry)**").AppendLine();
+        text.AppendLine(string.Create(culture, $"Runs with one: {runs.Count(run => run.HasWell)} of {runs.Count}; mean throws per run {runs.Average(run => run.WellThrows):0.00}; mean silver spent per run {runs.Average(run => run.WellSilver):0.0}; runs it gave a piece: {runs.Count(run => run.WellGift is not null)}.")).AppendLine();
+
+        // What there is to spend while Gorm lives: his silver and that of his hall's props come only with the fight. The
+        // well can be visited again after the win.
+        var spendable = runs.Select(run => run.BySource[Enemies].Silver + run.BySource[RoomProps].Silver - run.WellSilver).ToList();
+        text.AppendLine(string.Create(culture, $"Silver from enemies and props in rooms minus what the throws cost: min {spendable.Min()}, mean {spendable.Average():0.0}; runs where it does not pay for every throw: {spendable.Count(value => value < 0)} of {runs.Count}.")).AppendLine();
+    }
+
+    private static void AppendScope(StringBuilder text)
+    {
+        text.AppendLine("**Counted and not counted**").AppendLine();
+        text.AppendLine("- Silver comes from enemies, Gorm and breakable props. Chests give none, crossbow skeletons and the ghouls a crypt warden calls drop none.");
+        text.AppendLine($"- \"{Gorm}\" holds the extra silver he leaves when the loot pool has no piece for him.");
+        text.AppendLine($"- {WellOfSirius.Name} is no source: its piece and its price are listed apart, in no source and not in \"{All}\". It is thrown into last, so it draws from what chests and Gorm left; a player who throws earlier takes from their pool instead.");
+        text.AppendLine("- Not played: the merchant (there is none yet), a player who leaves things behind, and another order than the one above.");
     }
 }
