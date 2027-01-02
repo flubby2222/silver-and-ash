@@ -176,11 +176,12 @@ public class HuntTests
     }
 
     // Issue #1403: one that waited for its turn beside a teleporter went where the frame hid the player, stepped back and
-    // went there again, up to 22 times before its blow. In these levels ghouls and wardens did.
+    // went there again, up to 22 times before its blow. In these levels ghouls and wardens did; with the rooms of issue
+    // #1011 they are other seeds (rule 4 there).
     [Theory]
-    [InlineData(9)]
-    [InlineData(14)]
-    [InlineData(36)]
+    [InlineData(0)]
+    [InlineData(54)]
+    [InlineData(55)]
     public void NobodyTurnsBackAndForthByTheTeleporterWhileItWaits(int seed)
     {
         var report = new Report(holdLines: true);
