@@ -230,7 +230,7 @@ void Fight()
             (done, changed) = now == done ? (done, changed) : (now, world.Ticks);
             foreach (var ghoul in world.Targets.OfType<Ghoul>())
             {
-                if (ghoul.State != GhoulState.Chasing)
+                if (ghoul.State != GhoulState.Chasing || !ghoul.IsHittable)   // a dead one keeps its state
                 {
                     ghouls.Remove(ghoul.Id);
                     continue;
