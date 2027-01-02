@@ -13,11 +13,14 @@ public static class GormPace
         (StatusKind.GraveChill, values => values.GraveChill.GormSlow),
     ];
 
-    /// <summary>The factor on his walking speed: 1 without a slowing effect, else 1 minus the strongest slow on him.</summary>
+    /// <summary>
+    /// The factor on his walking speed: 1 without a slowing effect, else 1 minus the strongest slow on him, each by the
+    /// share of it that he takes (<see cref="StatusEffect.Strength"/>, issue #1036).
+    /// </summary>
     public static float Of(StatusEffects status, StatusEffectsBalance values)
     {
         ArgumentNullException.ThrowIfNull(status);
         ArgumentNullException.ThrowIfNull(values);
-        return 1f - Slows.Where(row => status.Has(row.Kind)).Select(row => row.Slow(values)).DefaultIfEmpty(0f).Max();
+        return 1f - Slows.Select(row => status.Get(row.Kind) is { } effect ? row.Slow(values) * effect.Strength : 0f).Max();
     }
 }

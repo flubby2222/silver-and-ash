@@ -107,10 +107,11 @@ public sealed partial class GameWorld
     /// Issue #1086: the more a melee blow is charged, the likelier it staggers each enemy it hit - the chance is the charge
     /// itself (none uncharged, always at full charge), plus the attacker's boons (<see cref="Player.StaggerChance"/>). Every
     /// living enemy struck takes exactly one roll, whether or not it can stagger right now, so what the next one gets hangs
-    /// only on the hits. Shots and throws never come here.
+    /// only on the hits. Shots and throws never come here. No charge staggers a kind whose row says so (issue #1036).
     /// </summary>
     private bool Staggers(ITarget target, float chance) =>
-        target is IEnemy { IsDead: false } enemy && _staggerRandom.NextDouble() < chance && !enemy.Stagger.IsImmune;
+        target is IEnemy { IsDead: false } enemy && _staggerRandom.NextDouble() < chance && !enemy.Stagger.IsImmune
+        && Resistances.Of(enemy, Balance.Resistances).Stagger > 0f;
 
     /// <summary>
     /// What makes a melee blow a counter (issue #1087), all of it: it lands while the enemy's <see cref="CounterWindow"/> is
@@ -146,7 +147,9 @@ public sealed partial class GameWorld
         }
         else
         {
-            enemy.Stagger.TryStart(values, slide, enemy.Body.Position - attacker.Position);
+            // Its share of the time (issue #1036); a counter above is not in the table of resistances.
+            var share = Resistances.Of(enemy, Balance.Resistances).Stagger;
+            enemy.Stagger.TryStart(values with { Seconds = values.Seconds * share }, slide, enemy.Body.Position - attacker.Position);
         }
 
         _events.Add(new EnemyStaggered(enemy.Id, attacker.Id, swing.Weapon) { Place = enemy.Body.Position });
@@ -280,13 +283,17 @@ public sealed partial class GameWorld
     /// <summary>
     /// A weapon's effect of <paramref name="kind"/> takes hold on a hit of <paramref name="attacker"/> on
     /// <paramref name="enemy"/> that dealt <paramref name="damage"/>: Leech heals the attacker (issue #510), every other
-    /// effect goes on the enemy.
+    /// effect goes on the enemy. Both only if the enemy's row lets them (issue #1036).
     /// </summary>
     private void SetOff(StatusKind kind, IEnemy enemy, Player attacker, int damage)
     {
         if (WeaponEffects.ActsOnTheAttacker(kind))
         {
-            attacker.HealByLeech(damage, Balance.StatusEffects.Leech, _events);
+            if (Resistances.To(enemy, kind, Balance.Resistances).Acts)
+            {
+                attacker.HealByLeech(damage, Balance.StatusEffects.Leech, _events);
+            }
+
             return;
         }
 
@@ -508,10 +515,11 @@ public sealed partial class GameWorld
 
     /// <summary>
     /// Puts a status effect of <paramref name="kind"/> from <paramref name="source"/> on <paramref name="enemy"/> for its
-    /// duration from the balance values (issue #504), refreshing one that already lasts. A dead enemy takes none; then
-    /// this returns false - as for a kind that acts on the attacker (issue #510: Leech), and for a stun on an enemy that
-    /// one still holds or that has its time of grace after one (issue #1088, <see cref="Stun.BeginGrace"/>); none of
-    /// these reports anything. Weapons with an effect set it off through here (issue #505); tests may call it directly.
+    /// duration from the balance values (issue #504), refreshing one that already lasts - of both the share the enemy's row
+    /// of resistances leaves (issue #1036). A dead enemy takes none; then this returns false - as for a kind that acts on
+    /// the attacker (issue #510: Leech), for a stun on an enemy that one still holds or that has its time of grace after one
+    /// (issue #1088, <see cref="Stun.BeginGrace"/>), and for a kind that does not act on this enemy; none of these reports
+    /// anything. Weapons with an effect set it off through here (issue #505); tests may call it directly.
     /// </summary>
     internal bool ApplyStatus(IEnemy enemy, StatusKind kind, Player source)
     {
@@ -521,23 +529,30 @@ public sealed partial class GameWorld
             return false;
         }
 
-        enemy.Status.Apply(kind, StatusTicks(kind), source.Id);
+        var resisted = Resistances.To(enemy, kind, Balance.Resistances);
+        if (!resisted.Acts)
+        {
+            return false;
+        }
+
+        var stun = Stun.Shortened(Balance.StatusEffects.Stun, resisted.Time);
+        enemy.Status.Apply(kind, StatusTicks(kind, stun), source.Id, strength: resisted.Strength);
         if (kind == StatusKind.Stun)
         {
-            Stun.BeginGrace(enemy.Status, WeightClasses.Of(enemy), Balance.StatusEffects.Stun);
+            Stun.BeginGrace(enemy.Status, WeightClasses.Of(enemy), stun);
         }
 
         _events.Add(new StatusApplied(enemy.Id, kind, source.Id));
         return true;
     }
 
-    /// <summary>How many ticks a fresh effect of <paramref name="kind"/> lasts (at least one).</summary>
-    private int StatusTicks(StatusKind kind) => kind switch
+    /// <summary>How many ticks a fresh effect of <paramref name="kind"/> lasts (at least one); <paramref name="stun"/>: as the enemy takes it.</summary>
+    private int StatusTicks(StatusKind kind, StunBalance stun) => kind switch
     {
         StatusKind.Marked => Math.Max(1, SimulationClock.SecondsToTicks(Balance.StatusEffects.Marked.Seconds)),
         StatusKind.CleansingFlame => CleansingFlame.DurationTicks(Balance.StatusEffects.CleansingFlame),
         StatusKind.GraveChill => GraveChill.DurationTicks(Balance.StatusEffects.GraveChill),
-        StatusKind.Stun => Stun.DurationTicks(Balance.StatusEffects.Stun),
+        StatusKind.Stun => Stun.DurationTicks(stun),
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "Unknown status effect."),
     };
 

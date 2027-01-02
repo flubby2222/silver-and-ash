@@ -720,6 +720,19 @@
     "shoveTime": 0.15                   // s the shove takes, at most 5
   },
 
+  // Which state acts on which kind of enemy (issue #1036). As shipped all of them act, as before the table.
+  // stagger: share of the stagger time of its weight class (see "stagger"); a counter is not in the table.
+  // stun: share of the stun time (Gorm: how long he is slowed). graveChill: share of the slow of a chill.
+  // These three: 0 = does not act, 1 = in full. cleansingFlame, marked, leech (the weapon effect, not the item): true or false.
+  "resistances": {
+    "ghoul":            { "stagger": 1, "stun": 1, "graveChill": 1, "cleansingFlame": true, "marked": true, "leech": true },
+    "variantGhoul":     { "stagger": 1, "stun": 1, "graveChill": 1, "cleansingFlame": true, "marked": true, "leech": true },
+    "bat":              { "stagger": 1, "stun": 1, "graveChill": 1, "cleansingFlame": true, "marked": true, "leech": true },
+    "crossbowSkeleton": { "stagger": 1, "stun": 1, "graveChill": 1, "cleansingFlame": true, "marked": true, "leech": true },
+    "cryptWarden":      { "stagger": 1, "stun": 1, "graveChill": 1, "cleansingFlame": true, "marked": true, "leech": true },
+    "gorm":             { "stagger": 1, "stun": 1, "graveChill": 1, "cleansingFlame": true, "marked": true, "leech": true }
+  },
+
   "skills": {                           // skill points to learn skills with (issue #502)
     "levelsPerPoint": 3                 // a point on every level that is a multiple of this (3: levels 3, 6, 9 ...); at most 20
   },

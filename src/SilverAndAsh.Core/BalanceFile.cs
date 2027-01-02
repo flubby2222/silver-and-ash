@@ -445,6 +445,12 @@ public static class BalanceFile
             return "is negative or not a number";
         }
 
+        // Every value of the table of resistances (issue #1036) is a share: 0 (does not act) to 1 (in full).
+        if (path.StartsWith("resistances.", StringComparison.OrdinalIgnoreCase))
+        {
+            return value > 1 ? "is above its limit of 1" : null;
+        }
+
         if (value == 0 && !ZeroAllowed.Contains(path))
         {
             return "must be above 0";

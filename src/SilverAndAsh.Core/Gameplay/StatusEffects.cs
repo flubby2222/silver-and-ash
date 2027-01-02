@@ -23,10 +23,11 @@ public enum StatusKind
 }
 
 /// <summary>
-/// One status effect an enemy carries: how many ticks are left, which player put it on, and whether a synergy made it
-/// (not used yet - the skills that set it come later).
+/// One status effect an enemy carries: how many ticks are left, which player put it on, whether a synergy made it
+/// (not used yet - the skills that set it come later), and the share of its strength the enemy takes (issue #1036,
+/// <see cref="ResistanceBalance"/>; 1 = in full).
 /// </summary>
-public readonly record struct StatusEffect(int TicksLeft, int SourcePlayerId, bool Synergy);
+public readonly record struct StatusEffect(int TicksLeft, int SourcePlayerId, bool Synergy, float Strength = 1f);
 
 /// <summary>
 /// The status effects one enemy carries (issue #504). Every kind at most once; different kinds live side by side. The
@@ -79,10 +80,10 @@ public sealed class StatusEffects
     /// <summary>
     /// Puts on an effect of <paramref name="kind"/> for <paramref name="ticks"/> ticks. If one of this kind already
     /// lasts, it is refreshed: it then lasts the longer of what is left and the new duration - a shorter one never cuts
-    /// it short, and the strength stays the same (there is only one). The application that gives the longer time keeps
-    /// the source and the synergy; on a tie the old one stays.
+    /// it short, and the strength stays the same (there is only one, and an enemy always takes the same share of it). The
+    /// application that gives the longer time keeps the source and the synergy; on a tie the old one stays.
     /// </summary>
-    public void Apply(StatusKind kind, int ticks, int sourcePlayerId, bool synergy = false)
+    public void Apply(StatusKind kind, int ticks, int sourcePlayerId, bool synergy = false, float strength = 1f)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(ticks);
         if (_effects.TryGetValue(kind, out var current) && current.TicksLeft >= ticks)
@@ -91,7 +92,7 @@ public sealed class StatusEffects
         }
 
         _ages.TryAdd(kind, 0);
-        _effects[kind] = new StatusEffect(ticks, sourcePlayerId, synergy);
+        _effects[kind] = new StatusEffect(ticks, sourcePlayerId, synergy, strength);
     }
 
     /// <summary>

@@ -18,6 +18,13 @@ public static class Stun
         return Math.Max(1, SimulationClock.SecondsToTicks(values.Seconds));
     }
 
+    /// <summary>The values for an enemy that takes only <paramref name="share"/> of the stun time (issue #1036).</summary>
+    public static StunBalance Shortened(StunBalance values, float share)
+    {
+        ArgumentNullException.ThrowIfNull(values);
+        return values with { Seconds = values.Seconds * share };
+    }
+
     /// <summary>
     /// A fresh stun has taken hold on an enemy of <paramref name="weight"/> carrying <paramref name="status"/> (issue
     /// #1088): it is out of reach of a new one for as long as this one lasts and the time of grace after it. Not the boss,

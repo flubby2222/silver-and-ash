@@ -15,12 +15,13 @@ public static class GraveChill
 
     /// <summary>
     /// The factor on an enemy's walking and flying speed: 1 without a chill, 1 minus <see cref="GraveChillBalance.Slow"/>
-    /// while one lasts. A refresh never slows harder - there is only one chill.
+    /// while one lasts, of which the enemy takes its share (<see cref="StatusEffect.Strength"/>, issue #1036). A refresh
+    /// never slows harder - there is only one chill.
     /// </summary>
     public static float Pace(StatusEffects status, GraveChillBalance values)
     {
         ArgumentNullException.ThrowIfNull(status);
         ArgumentNullException.ThrowIfNull(values);
-        return status.Has(StatusKind.GraveChill) ? 1f - values.Slow : 1f;
+        return status.Get(StatusKind.GraveChill) is { } chill ? 1f - values.Slow * chill.Strength : 1f;
     }
 }

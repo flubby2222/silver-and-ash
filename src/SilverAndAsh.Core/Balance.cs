@@ -257,6 +257,9 @@ public sealed record Balance
     /// <summary>What an enemy hurled into stone or into another one takes (issue #1035).</summary>
     public ImpactBalance Impact { get; init; } = new();
 
+    /// <summary>Which state acts on which kind of enemy (issue #1036).</summary>
+    public ResistancesBalance Resistances { get; init; } = new();
+
     /// <summary>The combo of both hands: how long it waits and what its kills give (issue #1593).</summary>
     public ComboBalance Combo { get; init; } = new();
 
