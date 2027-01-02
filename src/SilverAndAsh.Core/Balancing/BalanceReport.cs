@@ -11,9 +11,10 @@ public sealed record FigureSummary(string Group, string Name, double Average, do
 
 /// <summary>
 /// The balance report: what a level brings with a set of balancing values - without playing. It measures levels built
-/// exactly as in the game (<see cref="LevelZero.Build"/>) and sums them up. Counts (rooms, enemies, chests ...) are
-/// exact; everything left to chance (drops, keys from enemies) is its expected value - chance times number. The play
-/// time is a rough estimate and labelled as one.
+/// exactly as in the game (<see cref="LevelZero.Build"/>) and sums them up. Counts (rooms, enemies, chests, the pieces of
+/// chests and Gorm, which the loot plan settles when the run starts) are exact; everything left to chance while playing
+/// (drops, silver, keys from enemies) is its expected value - chance times number. The play time is a rough estimate and
+/// labelled as one. What the report leaves out: <see cref="NotCounted"/>.
 /// </summary>
 public static class BalanceReport
 {
@@ -26,6 +27,16 @@ public static class BalanceReport
     public const string Healing = "Healing";
     public const string Time = "Time (rough estimate)";
     public const string Well = "Sirius' Relief (a player who can pay throws until it is dry)";
+
+    /// <summary>What there is in the game that no row counts, or not as one might think (issue #1886).</summary>
+    public static IReadOnlyList<string> NotCounted { get; } =
+    [
+        "Silver: 'Total' is the enemies alone, as in older reports. 'All sources' adds Gorm and every breakable prop.",
+        "Gorm's extra silver when the loot pool has no piece for him (the loot report plays it).",
+        "Ghouls a crypt warden calls: they drop nothing. Chests and crossbow skeletons give no silver.",
+        "Consecrated ammunition (the loot report counts it).",
+        "Silver spent at Sirius' Relief is not taken off the silver rows.",
+    ];
 
     /// <summary>Builds the levels of <paramref name="seeds"/> seeds (0, 1, 2 ...) with <paramref name="balance"/> and sums them up.</summary>
     public static IReadOnlyList<FigureSummary> Run(IReadOnlyList<RoomTemplate> templates, Balance balance, int seeds)
@@ -85,6 +96,18 @@ public static class BalanceReport
         var lockedDoors = level.Doors.Count(door => door.Kind == DoorKind.Locked);
         var lockedChests = chests.Count(chest => chest.IsLocked);
 
+        // Issue #1886: which chests give a piece and what Gorm has to add is settled by the loot plan when the world is made.
+        var giving = LootPlan.ChestsGivingEquipment(level.Seed, chests, level.Rooms, gorms > 0, balance);
+        var guarantee = LootPlan.Guarantee(level.Seed, chests, level.Rooms, giving, balance);
+        var fromGorm = gorms > 0 && guarantee.GormSecondItem is not null ? gorms + 1 : gorms;
+
+        // Issue #1886: silver by source. The props of Gorm's hall come with the fittings of the room.
+        var hall = rooms.Where(room => room.Kind == RoomKind.Boss).SelectMany(room => room.FloorCells).ToHashSet();
+        var inHall = level.Level.Props.ToLookup(prop => hall.Contains(Level.ToGrid(prop.Centre.X, prop.Centre.Y)));
+        var silverFromGorm = gorms * Average(balance.Gorm.SilverMin, balance.Gorm.SilverMax);
+        var silverInRooms = SilverInProps(inHall[false], balance.Props);
+        var silverInHall = SilverInProps(inHall[true], balance.Props);
+
         var drops = (ghouls * (double)balance.Drops.GhoulChance) + (bats * (double)balance.Drops.BatChance) + (skeletons * (double)balance.Drops.CrossbowSkeletonChance);
         // A crypt warden always drops vials, never consecrated ammunition.
         var vialsFromEnemies = (drops * (1 - (double)balance.Drops.ConsecratedAmmoShare))
@@ -120,7 +143,11 @@ public static class BalanceReport
 
             new(Silver, "From enemies (expected)", silverFromEnemies),
             new(Silver, "Total", silverFromEnemies),
-            new(Silver, "In breakable props, all broken (expected)", SilverInProps(level.Level, balance.Props)),
+            new(Silver, "In breakable props, all broken (expected)", SilverInProps(level.Level.Props, balance.Props)),
+            new(Silver, "In props in rooms (expected)", silverInRooms),
+            new(Silver, "In props in Gorm's hall (expected)", silverInHall),
+            new(Silver, "From Gorm (expected)", silverFromGorm),
+            new(Silver, "All sources, all taken (expected)", silverFromEnemies + silverFromGorm + silverInRooms + silverInHall),
 
             new(Keys, "Keys (expected)", keys),
             new(Keys, "Locked doors", lockedDoors),
@@ -128,7 +155,7 @@ public static class BalanceReport
             new(Keys, "Locks", lockedDoors + lockedChests),
             new(Keys, "Keys per lock (chances alone)", lockedDoors + lockedChests == 0 ? 0 : keys / (lockedDoors + lockedChests)),
         ];
-        figures.AddRange(CappedKeys(level, balance, variant));
+        figures.AddRange(CappedKeys(level, balance, variant, guarantee));
 
         figures.Add(new(Chests, "Chests", chests.Count));
         figures.Add(new(Chests, "Locked", chests.Count(chest => chest.IsLocked)));
@@ -137,17 +164,16 @@ public static class BalanceReport
             figures.Add(new(Chests, $"{tier} contents", chests.Count(chest => chest.Tier == tier)));
         }
 
-        // A chest with Common contents holds equipment with that tier's chance, every other one always (issue #975); Gorm
-        // always leaves one. When the loot pool has nothing of the tier asked for or above, nothing comes - the report
-        // leaves that rarer case out and counts the piece.
-        var equipmentFromChests = chests.Sum(chest => chest.Tier == ItemTier.Common ? (double)balance.Chests.EquipmentChance.Of(chest.Tier) : 1.0);
+        // The chests of the loot plan (issues #974, #975); Gorm always leaves a piece, and a second one where the plan has
+        // him give both kinds (issue #1042). A loot pool with nothing left would give nothing - a level cannot empty it.
+        var equipmentFromChests = (double)giving.Count;
         var (throws, equipmentFromWell) = level.Well is null ? (0.0, 0.0) : ThrowsAtWell(balance.Well);
         figures.AddRange(
         [
             new(Equipment, "From chests (expected)", equipmentFromChests),
-            new(Equipment, "From Gorm", gorms),
+            new(Equipment, "From Gorm", fromGorm),
             new(Equipment, "From Sirius' Relief (expected)", equipmentFromWell),
-            new(Equipment, "Total (expected)", equipmentFromChests + gorms + equipmentFromWell),
+            new(Equipment, "Total (expected)", equipmentFromChests + fromGorm + equipmentFromWell),
 
             new(Well, "Wells", level.Well is null ? 0 : 1),
             new(Well, "Throws (expected)", throws),
@@ -156,6 +182,7 @@ public static class BalanceReport
             new(Healing, "Blood vials from enemies (expected)", vialsFromEnemies),
             new(Healing, "Health healed (expected)", healing),
             new(Healing, "Healed / max health", healing / balance.Player.MaxHealth),
+            new(Healing, "Blood vials from Gorm", gorms),
 
             new(Time, "Walking (min)", walkingSeconds / 60),
             new(Time, "Fighting with the blade (min)", fightingSeconds / 60),
@@ -179,8 +206,8 @@ public static class BalanceReport
     }
 
     // Issue #1443: every breakable prop holds silver with the chance of its kind (issue #1814).
-    private static double SilverInProps(Level level, PropsBalance props) =>
-        level.Props.Where(prop => prop.Kind.Breaks).Sum(prop => (double)props.SilverChances.Of(prop.Kind))
+    private static double SilverInProps(IEnumerable<Prop> standing, PropsBalance props) =>
+        standing.Where(prop => prop.Kind.Breaks).Sum(prop => (double)props.SilverChances.Of(prop.Kind))
             * ((props.SilverMin + props.SilverMax) / 2.0);
 
     /// <summary>
@@ -189,11 +216,9 @@ public static class BalanceReport
     /// the chance keys as far as the cap leaves room, over every outcome of the single chances (not the cap on the
     /// expected number). "Keys (expected)" and "Keys per lock" above count the chances alone, without both.
     /// </summary>
-    private static IEnumerable<Figure> CappedKeys(GeneratedLevel level, Balance balance, VariantBalance variant)
+    private static IEnumerable<Figure> CappedKeys(GeneratedLevel level, Balance balance, VariantBalance variant, LootGuarantee guarantee)
     {
         var chests = level.Chests ?? [];
-        var giving = LootPlan.ChestsGivingEquipment(level.Seed, chests, level.Rooms, level.Level.BossPositions.Count > 0, balance);
-        var guarantee = LootPlan.Guarantee(level.Seed, chests, level.Rooms, giving, balance);
         var sureRooms = LootPlan.GuaranteedKeys(level.Seed, chests, level.Rooms, level.Doors, guarantee);
         var sure = sureRooms.Values.Sum();
         var cap = LootPlan.Locks(chests, level.Doors) + balance.Keys.MaxAboveLocks;

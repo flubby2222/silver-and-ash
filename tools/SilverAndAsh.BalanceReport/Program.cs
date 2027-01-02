@@ -86,6 +86,13 @@ for (var index = 0; index < first.Count; index++)
 Console.WriteLine();
 Console.WriteLine("Chances count as expected values (chance x number). The time is a rough estimate: every floor cell");
 Console.WriteLine("crossed once at top speed, every enemy cut down with the blade alone - compare it with runs.log.");
+Console.WriteLine();
+Console.WriteLine("Counted and not counted:");
+foreach (var note in BalanceReport.NotCounted)
+{
+    Console.WriteLine($"- {note}");
+}
+
 Console.WriteLine(string.Create(culture, $"({clock.Elapsed.TotalSeconds:0.0} s)"));
 return 0;
 
