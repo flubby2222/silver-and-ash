@@ -35,11 +35,11 @@ public static class Skills
 
     internal static SkillRow Of(SkillKind kind) => Rows.Single(row => row.Kind == kind);
 
-    // What an altar offers: `count` different skills of the pool (all of them if there are fewer), in the order drawn.
-    internal static ImmutableArray<SkillKind> Draw(IReadOnlyList<SkillKind> pool, int count, Random random)
+    // What an altar offers: `count` different skills or effects of the pool (all of them if there are fewer), in the order drawn.
+    internal static ImmutableArray<T> Draw<T>(IReadOnlyList<T> pool, int count, Random random)
     {
         var left = pool.ToList();
-        var offer = ImmutableArray.CreateBuilder<SkillKind>();
+        var offer = ImmutableArray.CreateBuilder<T>();
         while (left.Count > 0 && offer.Count < count)
         {
             var index = random.Next(left.Count);

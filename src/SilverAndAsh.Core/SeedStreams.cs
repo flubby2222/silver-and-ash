@@ -91,6 +91,9 @@ public enum SeedStream
 
     /// <summary>Which skills an altar offers (<c>GameWorld</c>, issue #513); every player gets a seed of their own from it.</summary>
     Skills,
+
+    /// <summary>Which status effects an altar offers for a skill (<c>GameWorld</c>, issue #514); every player gets a seed of their own from it.</summary>
+    SkillEffects,
 }
 
 /// <summary>
@@ -133,6 +136,7 @@ public static class SeedStreams
         SeedStream.Summons => (seed * 7027) ^ 0x6C0D_1567,
         SeedStream.Leaps => (seed * 5639) ^ 0x1EA9_1581,
         SeedStream.Skills => (seed * 6221) ^ 0x2C1D_0513,
+        SeedStream.SkillEffects => (seed * 7561) ^ 0x4E1F_0514,
         _ => throw new ArgumentOutOfRangeException(nameof(stream), stream, "No such seed stream."),
     });
 

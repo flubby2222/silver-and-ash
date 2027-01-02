@@ -2803,9 +2803,11 @@ Erster Eintrag der Skill-Tabelle, Werte aus dem Skill-Entwurf ([design/skills-en
 
 | Wert in `balance.json` | | |
 |---|---|---|
-| `skills.offered` | 3 | Skills, die ein Altar zur Wahl stellt (höchstens 3) |
+| `skills.offered` | 3 | Skills, und danach Statuseffekte für den Skill (#514), die ein Altar zur Wahl stellt (höchstens 3) |
 | `skills.ashNova.radius` | 4 | m von der Körpermitte des Spielers bis zur Oberfläche eines Ziels |
 | `skills.ashNova.damage` | 30 | Grundschaden je Ziel; Schadens-Boons, Combo, Markierung und die Deckung der Gruftwache wirken darauf |
 | `skills.ashNova.knockback` | 2 | m, mal Faktor des Gegners, schwere höchstens `weight.heavyKnockbackMax` davon |
 | `skills.ashNova.knockbackTime` | 0,25 | s, die der Stoß dauert |
 | `skills.ashNova.cooldown` | 10 | s bis zum nächsten Auslösen |
+
+**Statuseffekt des Skills (#514):** kostet den zweiten Punkt und löst bei jedem Treffer des Skills sicher aus. Dauer und Stärke sind die der Waffeneffekte (`statusEffects`), ebenso die Ausnahmen: Schonzeit nach einem Stun, kein Effekt auf Gorm während seines Schreis.

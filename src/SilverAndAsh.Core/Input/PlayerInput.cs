@@ -50,12 +50,15 @@ namespace SilverAndAsh.Core.Input;
 /// The skill chosen in the window of the Ash Altar, in the one tick after the choice was made; null for none. Counts only
 /// while the window is open (<see cref="Gameplay.Player.IsAtAltar"/>) and the skill is on offer.
 /// </param>
+/// <param name="ChooseEffect">
+/// The status effect chosen there for the skill already learned (issue #514), by the same rules as <paramref name="ChooseSkill"/>.
+/// </param>
 public readonly record struct PlayerInput(
     Vector2 Move, Vector2 Look, bool Jump, bool Dash = false, bool Melee = false, bool Shoot = false,
     Gameplay.Boon? ChooseBoon = null, bool Interact = false, bool Paused = false, bool Reload = false,
     int? SelectSlot = null, int CycleSlot = 0, Gameplay.MenuKey? PressMenu = null,
     int? TeleportTo = null, bool PlainPace = false, int? TravelFromMapTo = null,
-    bool UseSkill = false, Gameplay.SkillKind? ChooseSkill = null)
+    bool UseSkill = false, Gameplay.SkillKind? ChooseSkill = null, Gameplay.StatusKind? ChooseEffect = null)
 {
     /// <summary>No input at all.</summary>
     public static PlayerInput None { get; } = new(Vector2.Zero, Vector2.Zero, false);

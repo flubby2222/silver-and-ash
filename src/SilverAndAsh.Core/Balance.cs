@@ -588,7 +588,10 @@ public sealed record SkillsBalance
     /// <summary>A player gains a skill point on every level that is a multiple of this (3: levels 3, 6, 9 ...).</summary>
     public int LevelsPerPoint { get; init; } = 3;
 
-    /// <summary>How many skills an altar offers to choose from (fewer while fewer are built, issue #513).</summary>
+    /// <summary>
+    /// How many skills (fewer while fewer are built, issue #513), and then how many status effects for the skill (issue
+    /// #514), an altar offers to choose from.
+    /// </summary>
     public int Offered { get; init; } = 3;
 
     /// <summary>The skill Ash Nova (issue #513).</summary>

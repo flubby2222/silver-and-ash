@@ -437,8 +437,11 @@ public sealed record ComboEnded(int PlayerId, int Hits, ComboEnd Reason) : GameE
 /// </summary>
 public sealed record SkillPointGained(int PlayerId, int Points) : GameEvent;
 
-/// <summary>Player <paramref name="PlayerId"/> chose <paramref name="Skill"/> at an Ash Altar and paid a skill point for it (issue #513).</summary>
-public sealed record AltarChoice(int PlayerId, SkillKind Skill) : GameEvent, IPlayerSound;
+/// <summary>
+/// Player <paramref name="PlayerId"/> made a choice at an Ash Altar and paid a skill point for it: <paramref name="Skill"/>
+/// itself (issue #513), or <paramref name="Effect"/> for the <paramref name="Skill"/> they already had (issue #514).
+/// </summary>
+public sealed record AltarChoice(int PlayerId, SkillKind Skill, StatusKind? Effect = null) : GameEvent, IPlayerSound;
 
 /// <summary>
 /// Player <paramref name="PlayerId"/> set off their skill <paramref name="Skill"/> where <see cref="GameEvent.Place"/> says
