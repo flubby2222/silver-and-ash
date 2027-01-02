@@ -49,6 +49,18 @@ public partial class HeightWaysTests
         }
     }
 
+    [Fact]
+    public void A_ghoul_that_waits_below_him_still_falls_to_the_floor()
+    {
+        var (world, ghoul) = Hall(Ground.BareLedge, 2.5f, Walker.Ghoul, new Vector3(13f, 0f, 11f), new Vector3(4f, 2.5f, 11f));
+        RunTicks(world, PlayerInput.None, 5 * Second);
+        ghoul.PlaceAt(ghoul.Body.Position with { Y = 1f });
+
+        RunTicks(world, PlayerInput.None, Second);
+
+        Assert.Equal(0f, ghoul.Body.Position.Y, 0.001f);
+    }
+
     /// <summary>Ghouls in a loose heap on the floor to the right, all after a player at <paramref name="player"/>.</summary>
     private static (GameWorld World, IReadOnlyList<Ghoul> Ghouls) Pack(Ground ground, float high, int count, Vector3 player)
     {
