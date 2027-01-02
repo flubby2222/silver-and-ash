@@ -114,6 +114,78 @@ public class WallBreakDustTests
         Assert.InRange(densest, 0.5f, 0.65f);
     }
 
+    [Fact]
+    public void Every_walls_dust_starts_in_the_tick_of_the_break()
+    {
+        var wall = Struck.Value;
+        var late = Walls.Where(number => PuffsOf(number, 0, wall.Away).Count == 0);
+
+        Assert.Empty(late);
+    }
+
+    [Fact]
+    public void Every_walls_cloud_hides_half_to_two_thirds_where_it_is_thickest()
+    {
+        // The same view as above, for every wall number.
+        var wall = Struck.Value;
+        var wrong = Walls
+            .Select(number => (Wall: number, Cover: Thickest(number, wall.Eye, wall.Away)))
+            .Where(cloud => cloud.Cover is < 0.5f or > 0.65f);
+
+        Assert.Empty(wrong);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(3)]
+    public void Every_arrangement_keeps_to_that_from_each_side_near_far_and_askew(int quarterTurns)
+    {
+        // A wall can be struck from any of its four sides; the player stands 1.5 to 3 m from its middle, or 1 m to the side.
+        var wall = Struck.Value;
+        var middle = (wall.Door.BoxMin + wall.Door.BoxMax) / 2f;
+        var ahead = new[] { Vector3.UnitX, Vector3.UnitZ, -Vector3.UnitX, -Vector3.UnitZ }[quarterTurns];
+        var side = new Vector3(-ahead.Z, 0f, ahead.X);
+        foreach (var (back, aside) in new[] { (1.5f, 0f), (2f, 0f), (3f, 0f), (2f, -1f), (2f, 1f), (3f, -1f), (3f, 1f) })
+        {
+            var eye = (middle - (ahead * back) + (side * aside)) with { Y = wall.Eye.Y };
+            var away = Vector3.Normalize((middle - eye) with { Y = 0f });
+            for (var number = 0; number < WallBreakDust.Arrangements.Count; number++)
+            {
+                var cover = Thickest(number, eye, away);
+                Assert.True(cover is >= 0.5f and <= 0.65f, $"Wall {number} hides {cover:P1} from {back} m, {aside} m aside.");
+            }
+        }
+    }
+
+    // The numbers of the walls the rules are checked for (issue #1893).
+    private static IEnumerable<int> Walls => Enumerable.Range(0, 200);
+
+    // How much the cloud of wall `number` hides at its thickest, at any tick, of the wall and of what lies up to 2 m
+    // beyond it along `away` - where the chunks fly.
+    private static float Thickest(int number, Vector3 eye, Vector3 away)
+    {
+        var door = Struck.Value.Door;
+        var size = door.BoxMax - door.BoxMin;
+        var steps = new[] { 0.1f, 0.3f, 0.5f, 0.7f, 0.9f };
+        var targets = (from along in new[] { 0f, 0.5f, 1f, 1.5f, 2f }
+                       from u in steps
+                       from v in steps
+                       select door.BoxMin + new Vector3(u * size.X, v * size.Y, u * size.Z) + (away * along)).ToList();
+        return Enumerable.Range(0, WallBreakDust.Ticks)
+            .Select(tick => PuffsOf(number, tick, away))
+            .Max(puffs => targets.Max(target => DustCloud.Cover(eye, target, puffs)));
+    }
+
+    private static List<DustPuff> PuffsOf(int number, int ticksSinceBreak, Vector3 away)
+    {
+        var door = Struck.Value.Door;
+        var puffs = new List<DustPuff>();
+        WallBreakDust.Puffs(ticksSinceBreak, number, door.BoxMin, door.BoxMax, away, puffs);
+        return puffs;
+    }
+
     private static List<DustPuff> Puffs(int ticksSinceBreak)
     {
         var wall = Struck.Value;

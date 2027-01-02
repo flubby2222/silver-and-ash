@@ -7,6 +7,7 @@ namespace SilverAndAsh.Core.Presentation;
 /// other in the first ticks, drift away from whoever struck and a little up, slow down, swell and thin out - a soft
 /// cloud drawn like the column's (<see cref="DustCloud"/>), thinner, so the stone chunks flying through it stay in sight.
 /// Same ticks since the break and same wall, same puffs: no random numbers of its own, nothing that changes the game.
+/// Every wall takes one of the <see cref="Arrangements"/>, so none hides too much or starts late (issue #1893).
 /// </summary>
 public static class WallBreakDust
 {
@@ -32,6 +33,16 @@ public static class WallBreakDust
     public const int Ticks = MaxDelayTicks + LifeTicks;
 
     /// <summary>
+    /// The seeds of the arrangements a cloud can have (where and when its puffs start, how they drift); a wall's number
+    /// picks one. Left to chance, the puffs of some walls lay in one heap that hid up to 90 % of what was behind it, and
+    /// about half the clouds started some ticks after the break. These are picked by measuring: the first puff comes in
+    /// the tick of the break, and the thickest part hides 50 to 65 %, seen from any of the four sides, 1.5 to 3 m away
+    /// and up to 1 m to the side (issue #1893). Whoever changes how a puff looks or moves has to pick anew.
+    /// </summary>
+    public static IReadOnlyList<int> Arrangements { get; } =
+        [4535, 7189, 6787, 4675, 6600, 29629, 28420, 11859, 24962, 12230, 14116, 22988, 29615, 8281, 18343, 19025];
+
+    /// <summary>
     /// The puffs <paramref name="ticksSinceBreak"/> ticks after wall number <paramref name="wall"/> broke, added to
     /// <paramref name="puffs"/>. The wall fills the box from <paramref name="boxMin"/> to <paramref name="boxMax"/>;
     /// <paramref name="away"/> is the flat direction away from the one who struck it.
@@ -41,17 +52,18 @@ public static class WallBreakDust
         ArgumentNullException.ThrowIfNull(puffs);
         var size = boxMax - boxMin;
         var side = new Vector3(-away.Z, 0f, away.X);
+        var seed = Arrangements[(int)((uint)wall % (uint)Arrangements.Count)];
         for (var puff = 0; puff < PuffCount; puff++)
         {
-            var age = ticksSinceBreak - (int)(MaxDelayTicks * Unit(wall, puff, 0));
+            var age = ticksSinceBreak - (int)(MaxDelayTicks * Unit(seed, puff, 0));
             if (age < 0 || age >= LifeTicks)
             {
                 continue;
             }
 
-            var start = boxMin + new Vector3(Unit(wall, puff, 1) * size.X, Unit(wall, puff, 2) * size.Y * 0.7f, Unit(wall, puff, 3) * size.Z);
-            var drift = (away * (0.3f + (1f * Unit(wall, puff, 4)))) + (side * (-0.5f + Unit(wall, puff, 5))) + new Vector3(0f, 0.2f + (0.5f * Unit(wall, puff, 6)), 0f);
-            var radius = 0.35f + (0.25f * Unit(wall, puff, 7));
+            var start = boxMin + new Vector3(Unit(seed, puff, 1) * size.X, Unit(seed, puff, 2) * size.Y * 0.7f, Unit(seed, puff, 3) * size.Z);
+            var drift = (away * (0.3f + (1f * Unit(seed, puff, 4)))) + (side * (-0.5f + Unit(seed, puff, 5))) + new Vector3(0f, 0.2f + (0.5f * Unit(seed, puff, 6)), 0f);
+            var radius = 0.35f + (0.25f * Unit(seed, puff, 7));
             puffs.Add(Puff(start, drift, radius, age));
         }
     }
@@ -68,5 +80,5 @@ public static class WallBreakDust
         return new DustPuff(start + (drift * travelled), radius * grown, Density * density * thinning);
     }
 
-    private static float Unit(int wall, int puff, int salt) => StableUnit.Of(wall, puff, salt);
+    private static float Unit(int seed, int puff, int salt) => StableUnit.Of(seed, puff, salt);
 }
