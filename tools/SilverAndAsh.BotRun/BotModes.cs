@@ -4,11 +4,12 @@ namespace SilverAndAsh.BotRun;
 internal static class BotModes
 {
     /// <summary>A new mode is one more line here, not one more branch in Program.cs.</summary>
-    public static BotMode[] Create(HangingEnemies stuck, FightMode fight, FurnishedMode? furnished = null, HuntMode? hunt = null, RunMode? run = null)
+    public static BotMode[] Create(HangingEnemies stuck, FightMode fight, FurnishedMode? furnished = null, HuntMode? hunt = null, RunMode? run = null, GormMode? gorm = null)
     {
         var halls = furnished ?? new FurnishedMode();
         var chase = hunt ?? new HuntMode();
         var levels = run ?? new RunMode();
+        var boss = gorm ?? new GormMode();
         return
         [
             new("arena", "every arena door: seal, escape attempts, clear, walk out; two arenas side by side; the boss door", ArenaDoors.Run),
@@ -24,6 +25,7 @@ internal static class BotModes
             new("hunt", "a hunt round the teleporter of a generated level, the player standing and walking off first: no enemy may stay away that gets there without it, and no bat may hang still or only spit", chase.Run, chase.PlayAndPrint),
             new("run", "whole levels from the start to the stairs (--order shortest|all): keys, silver, chests, loot by tier, time", levels.Run, levels.PlayAndPrint),
             new("fight", "a mortal player fights from the start to Gorm with a real weapon (--weapon blade|pistol|axe|whip|crossbow|all), or with --room single rooms three ways; not in all", fight.Run, fight.PrintWinRates, InAll: false),
+            new("gorm", "stand in front of Gorm and keep the combo going, against the bot that moves: time, damage, combo tiers, stuck club (--ways, --sets, --reaction); not in all", boss.Run, boss.PlayAndPrint, InAll: false),
         ];
     }
 }
