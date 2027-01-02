@@ -50,6 +50,11 @@ UNTEN = {("stein", "stein"): lambda x, z: ("treppenpfosten_stein", (x, 0.5625, z
          ("holz", "eisen"): lambda x, z: ("treppenpfosten_eisen_lang", (x, 0.25, z), 0)}
 
 
+def einzeln(name):
+    """Ein Teil allein: fuer Pruefungen innerhalb eines Modells (Flimmern)."""
+    return [(name, (0, 0, 0), 0)]
+
+
 def treppen(art_treppe, art, orte=(-5, 5), z=0, kopf="saeule", empore="stein"):
     """Gerade Treppen von z + 2 (Boden) nach z - 2 (3 m hoch), buendig an der Seitenwand: 2 m breit, also genau ein Rasterfeld.
     Gelaender und Pfosten nur auf der Wange zum Raum; die andere liegt an der Wand. Oben steht der Pfosten der Steintreppe auf dem
@@ -140,11 +145,15 @@ WEGE = {"raum8": [((m, 2.6), (m, -3.5), 3.0) for m in (-4.85, 4.85)], "laufgang8
 TREPPENKOPF = {"raum8": [((4 * i, -1.75), i, 3.0) for i in (-1, 1)], "laufgang8": [((4, -3.75), 1, 3.0)]}
 FUGE = [("empore_holz", 0.03125)]                   # Dielenspalt
 STUETZE = [("empore_holz", (0.2, 0.3))]             # der Kopfpfosten steht unter dem Randbalken auf der Rasterlinie, die Dielen kragen 0,25 vor
+# Die Saeule am Treppenkopf tritt 0,1875 vor die Plattenkante. Sitzt sie tiefer unter der Empore, merken KOPF, HAELT und TIEFE
+# davon bis 6 cm nichts (Issue #1454), darum das eigene Mass mit 1 cm Spiel
+VORSTAND = [("treppenkopf_saeule", 0.1775)]
 HAELT = [("treppenkopf_", ("empore",))]           # in raum8 traegt der Gurtbogen dieselbe Ecke mit, KOPF allein merkt eine zu kurze Saeule dort nicht
 ANWAND = ("treppe_",)                               # stehen buendig an der Aussenwand (Urteil zu Runde 1: rund 1 m Streifen)
 # Kaempferblock und Kragstein stecken 0,23 m in der Platte und reichen 0,3 m hinter die Ecke: Erst wenn sie weiter wegruecken, traegt nichts mehr
 GEGENPROBE = [("saeule_rund_5", (0.4, 0, 0)), ("gurtbogen_4", (0, 0.1, 0)), ("gewoelbefeld_4", (0, 0.05, 0)), ("treppe", (0, 0, 0.12)),
               ("treppe", (0, 0.3, 0)), ("treppe_", (0.4, 0, 0)), ("treppe_", (1, 0, 0)), ("halbsaeule_5", (0.6, 0, 0)), ("empore", (0, 0.1, 0)), ("gelaender", (0, 0.1, 0)),
-              ("treppenkopf_saeule", (0, -0.3, 0)), ("treppenkopf_gesims", (0, 0, 0.6)), ("gelaender_stein_treppe", (0, 0.03, 0)), ("gelaender_eisen_treppe", (0, 0.03, 0)),
+              ("treppenkopf_saeule", (0, -0.3, 0)),
+              ("treppenkopf_saeule", (0, 0, -0.06)), ("treppenkopf_gesims", (0, 0, 0.6)), ("gelaender_stein_treppe", (0, 0.03, 0)), ("gelaender_eisen_treppe", (0, 0.03, 0)),
               ("treppe_", (0, 0, 0.05)), ("treppe_", (0, -0.01, 0)),
               ("treppenpfosten_eisen", (0, 0.09375, 0)), ("treppenpfosten_stein", (0, 0.4, 0)), ("treppenpfosten_holz", (0, 0.09375, 0))]
