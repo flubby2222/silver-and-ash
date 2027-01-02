@@ -164,7 +164,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools/leere-temp-ordner.ps1 
 
 ## Speicherbelegung je Tick
 
-`python -X utf8 tools/belegung.py` zeigt, welche Methoden von `Core` im Kampf wie viele Bytes je Tick anlegen (#661). Was im Tick belegt wird, muss die Speicherbereinigung (*Garbage Collection*) wieder abräumen, und dafür hält sie das Spiel kurz an. Das Skript setzt in einer Kopie von `Core` an den Anfang jeder Methode einen Messpunkt und lässt den Kampf-Bot Räume spielen. Schalter und Vorgehen für Vorher/Nachher stehen im Kopf des Skripts; dort steht auch, warum man als `--stand` einen festen Commit nennt. Die Prüfsumme in der Ausgabe belegt nebenbei, dass ein Umbau den Spielverlauf nicht geändert hat.
+`python -X utf8 tools/belegung.py` zeigt, welche Methoden von `Core` im Kampf wie viele Bytes je Tick anlegen (#661). Was im Tick belegt wird, muss die Speicherbereinigung (*Garbage Collection*) wieder abräumen, und dafür hält sie das Spiel kurz an. Das Skript setzt in einer Kopie von `Core` an den Anfang jeder Methode einen Messpunkt und lässt den Kampf-Bot Räume spielen. Seit #1733 nennt das Skript auch Tick-Dauer, Speicherbereinigung und die zehn größten Ticks. Schalter und Vorgehen für Vorher/Nachher stehen im Kopf des Skripts; dort steht auch, warum man als `--stand` einen festen Commit nennt. Die Prüfsumme in der Ausgabe belegt nebenbei, dass ein Umbau den Spielverlauf nicht geändert hat.
 
 Dass Strahlen und Kollision ohne Speicherbelegung auskommen, auch mit Kisten und Gegnern im Weg, hält `CollisionAllocationTests` fest, im Debug- wie im Release-Build.
 

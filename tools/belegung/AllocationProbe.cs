@@ -1,5 +1,7 @@
 // Copied into a measuring copy of SilverAndAsh.Core by tools/belegung.py (issue #661) - not part of the game. It counts
-// the bytes the thread allocates inside GameWorld.Tick, per method of Core, and a checksum of where everybody stands.
+// the bytes the thread allocates inside GameWorld.Tick, per method of Core, a checksum of where everybody stands, how long
+// the ticks take and how often the garbage collector holds the game up meanwhile (issue #1733).
+using System.Diagnostics;
 using System.Globalization;
 using System.Numerics;
 using SilverAndAsh.Core.Gameplay;
@@ -9,6 +11,7 @@ public static class AllocationProbe
 {
     private static readonly int AtLeast = int.Parse(Environment.GetEnvironmentVariable("BELEGUNG_GEGNER") ?? "0", CultureInfo.InvariantCulture);
     private static readonly List<long> PerTick = [];
+    private static readonly List<(long Bytes, double Milliseconds, long Tick, int World)> Ticks = [];
     private static readonly long[] Own = new long[ProbeNames.All.Length + 1];
     private static readonly long[] Whole = new long[ProbeNames.All.Length + 1];
     private static readonly long[] Calls = new long[ProbeNames.All.Length + 1];
@@ -20,6 +23,13 @@ public static class AllocationProbe
     private static ulong s_checksum;
     private static long s_ticks;
     private static long s_largest;
+    private static GameWorld? s_world;
+    private static int s_worlds;
+    private static long s_started;
+    private static double s_paused;
+    private static double s_pausedBefore;
+    private static readonly int[] Collected = new int[3];
+    private static readonly int[] CollectedBefore = new int[3];
 
     static AllocationProbe() => AppDomain.CurrentDomain.ProcessExit += (_, _) => Write();
 
@@ -29,6 +39,15 @@ public static class AllocationProbe
         s_counts = world.Enemies.Count(enemy => !enemy.IsDead && !enemy.IsHidden) >= AtLeast;
         s_depth = 0;
         Children[0] = 0;
+        s_worlds += ReferenceEquals(world, s_world) ? 0 : 1;
+        s_world = world;
+        for (var of = 0; of < 3; of++)
+        {
+            CollectedBefore[of] = GC.CollectionCount(of);
+        }
+
+        s_pausedBefore = GC.GetTotalPauseDuration().TotalMilliseconds;
+        s_started = Stopwatch.GetTimestamp();
         return GC.GetAllocatedBytesForCurrentThread();
     }
 
@@ -36,9 +55,17 @@ public static class AllocationProbe
     public static void End(GameWorld world, long begun)
     {
         var bytes = GC.GetAllocatedBytesForCurrentThread() - begun;
+        var took = Stopwatch.GetElapsedTime(s_started).TotalMilliseconds;
         if (s_counts)
         {
             PerTick.Add(bytes);
+            Ticks.Add((bytes, took, world.Ticks, s_worlds));
+            s_paused += GC.GetTotalPauseDuration().TotalMilliseconds - s_pausedBefore;
+            for (var of = 0; of < 3; of++)
+            {
+                Collected[of] += GC.CollectionCount(of) - CollectedBefore[of];
+            }
+
             for (var id = 0; bytes > s_largest && id < Own.Length; id++)
             {
                 OwnInLargest[id] = Own[id] - OwnBefore[id];
@@ -87,6 +114,14 @@ public static class AllocationProbe
             string.Create(CultureInfo.InvariantCulture,
                 $"ticks\t{PerTick.Count}\t{PerTick.Sum() / count:0.0}\t{(PerTick.Count == 0 ? 0 : PerTick[PerTick.Count / 2])}\t{(PerTick.Count == 0 ? 0 : PerTick[^1])}"),
         };
+        var times = Ticks.Select(tick => tick.Milliseconds).Order().ToArray();
+        double Share(double share) => times.Length == 0 ? 0 : times[(int)((times.Length - 1) * share)];
+        lines.Add(string.Create(CultureInfo.InvariantCulture,
+            $"times\t{Share(0.5):0.000}\t{Share(0.99):0.000}\t{Share(0.999):0.000}\t{Share(1):0.000}\t{Collected[0]}\t{Collected[1]}\t{Collected[2]}\t{s_paused:0.0}"));
+        lines.Add(string.Create(CultureInfo.InvariantCulture,
+            $"over\t{PerTick.Count(bytes => bytes > 100_000)}\t{PerTick.Count(bytes => bytes > 500_000)}"));
+        lines.AddRange(Ticks.OrderByDescending(tick => tick.Bytes).Take(10).Select(tick => string.Create(
+            CultureInfo.InvariantCulture, $"large\t{tick.Bytes}\t{tick.Milliseconds:0.000}\t{tick.World}\t{tick.Tick}")));
         for (var id = 0; id < ProbeNames.All.Length; id++)
         {
             if (Calls[id] > 0)
