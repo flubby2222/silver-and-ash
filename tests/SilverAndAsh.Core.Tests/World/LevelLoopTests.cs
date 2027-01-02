@@ -55,13 +55,12 @@ public class LevelLoopTests
     [Fact]
     public void Once_all_rooms_stand_a_corridor_closes_a_loop_between_two_that_were_not_joined()
     {
-        // With many loops allowed every way to close one is used.
-        var levels = Levels(60, Layout with { MaxLoops = 8 });
-
         // A corridor that leads to a new room has it right after or right before itself; this one joins two older rooms.
-        Assert.Contains(levels, level => level.Rooms.Any(room => room.Kind == RoomKind.Corridor && Beyond(level, room.Index).All(next => next < room.Index - 1)));
+        // Seldom needed: in 3 of these 200 levels (seeds 4, 25 and 78).
+        Assert.Contains(ManyLevels.Value, level => level.Rooms.Any(room =>
+            room.Kind == RoomKind.Corridor && Beyond(level, room.Index).All(next => next < room.Index - 1)));
 
-        Assert.All(levels, level =>
+        Assert.All(ManyLevels.Value, level =>
         {
             var joined = level.Rooms.Where(room => room.Kind == RoomKind.Corridor).Select(room => Beyond(level, room.Index).Order().ToList())
                 .Concat(level.Doors.Where(door => level.Rooms[door.RoomA].Kind != RoomKind.Corridor && level.Rooms[door.RoomB].Kind != RoomKind.Corridor)
