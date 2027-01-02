@@ -114,7 +114,7 @@ public class LootSourcesTests
         var both = 0;
         // With the standard values Gorm never has to add a second piece; without treasure chests he does.
         var runs = DefaultLootRuns.Runs(DefaultLootRuns.Seeds).Select(run => (Run: run, Balance: Balance.Default))
-            .Concat(LootReport.Run(Templates, NoTreasureChests, 1, 25).Select(run => (Run: run, Balance: NoTreasureChests)));
+            .Concat(LootReport.Run(Templates, NoTreasureChests, 1, 25, withPropsAndWell: false).Select(run => (Run: run, Balance: NoTreasureChests)));
         foreach (var (run, balance) in runs)
         {
             var figures = BalanceReport.Measure(levelZero.Build(run.Seed, balance), balance);
@@ -137,6 +137,98 @@ public class LootSourcesTests
         }
 
         Assert.True(both > 0, "Gorm never gave a second piece - the test would prove nothing about it.");
+    }
+
+    // With the standard values every chest gives a piece, so the loot plan's set and all chests are the same number. Here
+    // Common chests give only where the plan wants them to: the report has to count the plan's chests.
+    [Fact]
+    public void The_balance_report_leaves_out_the_chests_the_loot_plan_leaves_empty()
+    {
+        var emptyCommonChests = Balance.Default with
+        {
+            Chests = Balance.Default.Chests with { EquipmentChance = Balance.Default.Chests.EquipmentChance with { Common = 0f } },
+            Loot = Balance.Default.Loot with { PiecesPerLevelMin = 1 },
+        };
+        var levelZero = new LevelZero(Templates);
+        var runs = LootReport.Run(Templates, emptyCommonChests, 1, 25, withPropsAndWell: false);
+
+        foreach (var run in runs)
+        {
+            var figures = BalanceReport.Measure(levelZero.Build(run.Seed, emptyCommonChests), emptyCommonChests);
+
+            Assert.Equal((double)run.Pieces.Count(piece => piece.Chest is not null), Value(figures, BalanceReport.Equipment, "From chests (expected)"));
+        }
+
+        Assert.Contains(runs, run => run.Pieces.Count(piece => piece.Chest is not null) < run.Chests);
+    }
+
+    [Fact]
+    public void The_balance_report_counts_Gorms_blood_vials_as_the_game_drops_them()
+    {
+        var levelZero = new LevelZero(Templates);
+        foreach (var run in DefaultLootRuns.Runs(10))
+        {
+            var figures = BalanceReport.Measure(levelZero.Build(run.Seed, Balance.Default), Balance.Default);
+
+            Assert.Equal((double)run.BySource[LootReport.Gorm].Vials, Value(figures, BalanceReport.Healing, "Blood vials from Gorm"));
+        }
+    }
+
+    // Leaving out props and well (for callers that play many seeds) changes nothing of what comes before them.
+    [Fact]
+    public void Without_props_and_well_the_loot_report_plays_the_same_run_up_to_Gorm()
+    {
+        var full = DefaultLootRuns.Runs(10);
+        var lean = LootReport.Run(Templates, Balance.Default, 1, 10, withPropsAndWell: false);
+
+        Assert.All(full.Zip(lean), pair =>
+        {
+            Assert.Equal(pair.First.Pieces, pair.Second.Pieces);
+            foreach (var source in new[] { LootReport.Enemies, LootReport.ClearedRooms, LootReport.TreasureChests, LootReport.SecretChests, LootReport.Gorm })
+            {
+                Assert.Equal(pair.First.BySource[source], pair.Second.BySource[source]);
+            }
+
+            Assert.Equal(LootTotals.None, pair.Second.BySource[LootReport.RoomProps]);
+            Assert.Equal(LootTotals.None, pair.Second.BySource[LootReport.HallProps]);
+            Assert.Equal((0, 0, null), (pair.Second.WellThrows, pair.Second.WellSilver, pair.Second.WellGift));
+        });
+        Assert.Contains(full, run => run.WellThrows > 0);
+    }
+
+    // The table the balancing round reads: each source's silver in its own row.
+    [Fact]
+    public void The_loot_report_shows_the_silver_of_every_source_in_its_row()
+    {
+        var text = LootReport.ToMarkdown([HandWithSilver()]);
+
+        Assert.Contains($"| {LootReport.Enemies} | 10 | 10 | 10 | 10.0 |", text);
+        Assert.Contains($"| {LootReport.RoomProps} | 20 | 20 | 20 | 20.0 |", text);
+        Assert.Contains($"| {LootReport.Gorm} | 100 | 100 | 100 | 100.0 |", text);
+        Assert.Contains($"| {LootReport.HallProps} | 3 | 3 | 3 | 3.0 |", text);
+        Assert.Contains($"| {LootReport.All} | 133 | 133 | 133 | 133.0 |", text);
+    }
+
+    [Fact]
+    public void The_loot_report_takes_the_throws_off_the_silver_of_enemies_and_room_props()
+    {
+        var text = LootReport.ToMarkdown([HandWithSilver()]);
+
+        Assert.Contains("minus what the throws cost: min 5, mean 5.0; runs where it does not pay for every throw: 0 of 1.", text);
+    }
+
+    // One run: 10 silver from enemies, 20 from props in rooms, 100 from Gorm, 3 from his hall, 25 spent at the well.
+    private static LootRun HandWithSilver()
+    {
+        var silver = new Dictionary<string, int>
+        {
+            [LootReport.Enemies] = 10,
+            [LootReport.RoomProps] = 20,
+            [LootReport.Gorm] = 100,
+            [LootReport.HallProps] = 3,
+        };
+        var bySource = LootReport.Sources.ToDictionary(source => source, source => LootTotals.None with { Silver = silver.GetValueOrDefault(source) });
+        return new LootRun(1, bySource, [], 0, 0, HasWell: true, WellThrows: 1, WellSilver: 25);
     }
 
     // The balance report's silver is an expected value; over many seeds the world's silver has to lie around it.

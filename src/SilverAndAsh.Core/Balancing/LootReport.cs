@@ -104,7 +104,8 @@ public static class LootReport
     private static readonly PlayerInput Interact = PlayerInput.None with { Interact = true };
 
     /// <summary>The runs of the seeds <paramref name="first"/> .. <paramref name="last"/> (both included), in seed order.</summary>
-    public static IReadOnlyList<LootRun> Run(IReadOnlyList<RoomTemplate> templates, Balance balance, int first, int last)
+    /// <param name="withPropsAndWell">False leaves out the props and Sirius' Relief, see <see cref="Measure"/>.</param>
+    public static IReadOnlyList<LootRun> Run(IReadOnlyList<RoomTemplate> templates, Balance balance, int first, int last, bool withPropsAndWell = true)
     {
         ArgumentNullException.ThrowIfNull(templates);
         ArgumentNullException.ThrowIfNull(balance);
@@ -113,12 +114,17 @@ public static class LootReport
         // Every seed has its own world and shares nothing, so they run side by side; AsOrdered keeps the seed order.
         var levelZero = new LevelZero(templates);
         return Enumerable.Range(first, last - first + 1).AsParallel().AsOrdered()
-            .Select(seed => Measure(levelZero.NewRun(seed, balance)))
+            .Select(seed => Measure(levelZero.NewRun(seed, balance), withPropsAndWell))
             .ToList();
     }
 
     /// <summary>Plays the loot of <paramref name="world"/> (a fresh run) as described for the class and reports what dropped.</summary>
-    public static LootRun Measure(GameWorld world)
+    /// <param name="withPropsAndWell">
+    /// False ends after Gorm: no prop is broken and nothing is thrown into Sirius' Relief, so their sources stay empty and
+    /// <see cref="LootRun.WellGift"/> null. For a caller that reads none of that and plays many seeds (it saves time); all
+    /// that came before is the same either way.
+    /// </param>
+    public static LootRun Measure(GameWorld world, bool withPropsAndWell = true)
     {
         ArgumentNullException.ThrowIfNull(world);
         var tally = new Tally(world);
@@ -148,6 +154,11 @@ public static class LootReport
         {
             gorm.TakeDamage(1_000_000, new List<GameEvent>());
             tally.Step(Gorm, ticks: 3);
+        }
+
+        if (!withPropsAndWell)
+        {
+            return tally.ToRun();
         }
 
         // 4. Every breakable prop. A piece counts where it stood at the start.
@@ -258,7 +269,7 @@ public static class LootReport
             }
 
             var player = world.Player;
-            while (!well.IsSpent)
+            for (var tick = 0; !well.IsSpent && tick < SimulationClock.SecondsToTicks(60); tick++)
             {
                 if (well.IsBusy)
                 {
@@ -554,7 +565,8 @@ public static class LootReport
         text.Append("**").Append(WellOfSirius.Name).AppendLine(" (a player who can pay throws until it is dry)**").AppendLine();
         text.AppendLine(string.Create(culture, $"Runs with one: {runs.Count(run => run.HasWell)} of {runs.Count}; mean throws per run {runs.Average(run => run.WellThrows):0.00}; mean silver spent per run {runs.Average(run => run.WellSilver):0.0}; runs it gave a piece: {runs.Count(run => run.WellGift is not null)}.")).AppendLine();
 
-        // Gorm's silver comes after the last place to spend it, the hall's props too.
+        // What there is to spend while Gorm lives: his silver and that of his hall's props come only with the fight. The
+        // well can be visited again after the win.
         var spendable = runs.Select(run => run.BySource[Enemies].Silver + run.BySource[RoomProps].Silver - run.WellSilver).ToList();
         text.AppendLine(string.Create(culture, $"Silver from enemies and props in rooms minus what the throws cost: min {spendable.Min()}, mean {spendable.Average():0.0}; runs where it does not pay for every throw: {spendable.Count(value => value < 0)} of {runs.Count}.")).AppendLine();
     }
