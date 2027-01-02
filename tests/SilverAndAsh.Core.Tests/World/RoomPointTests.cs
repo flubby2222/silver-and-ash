@@ -295,6 +295,44 @@ public class RoomPointTests
     }
 
     [Fact]
+    public void With_its_own_points_used_up_an_enemy_takes_one_of_the_other_kind()
+    {
+        var (room, first, second) = RoomWithTwoCells();
+
+        Assert.Equal(second, Places(room with { GhoulSlots = [first], BatSlots = [second] }, 2f).Skip(1).First());
+        Assert.Equal(second, Places(room with { GhoulSlots = [second], BatSlots = [first] }, 2f, flies: true).Skip(1).First());
+    }
+
+    [Fact]
+    public void Two_points_exactly_the_spacing_apart_are_both_used()
+    {
+        var (room, first, second) = RoomWithTwoCells();
+        var both = room with { GhoulSlots = [first, second], BatSlots = [] };
+
+        Assert.Equal([first, second], Places(both, Metres(first, second)).Take(2).Order());
+        Assert.NotEqual([first, second], Places(both, Metres(first, second) + 0.01f).Take(2).Order());
+    }
+
+    /// <summary>A combat room and two of its cells in one row, two cells apart and free of props.</summary>
+    private static (PlacedRoom Room, (int X, int Z) First, (int X, int Z) Second) RoomWithTwoCells()
+    {
+        var room = LevelGenerator.Generate(Templates, 5, Balance.Default.Layout).Rooms.First(each => each.Kind == RoomKind.Combat);
+        var free = room.FloorCells.Where(cell => !room.HasPropPlace(cell)).ToHashSet();
+        var first = free.Order().First(cell => free.Contains((cell.X + 2, cell.Z)));
+        return (room, first, (first.X + 2, first.Z));
+    }
+
+    /// <summary>The places <paramref name="room"/> gives away one after the other, without doors and bosses.</summary>
+    private static IEnumerable<(int X, int Z)> Places(PlacedRoom room, float spacing, bool flies = false)
+    {
+        var places = new EnemyPlaces(room, [], [], Difficulty with { Spacing = spacing }, new Random(1), new Random(2));
+        while (places.Take(flies) is { } cell)
+        {
+            yield return cell;
+        }
+    }
+
+    [Fact]
     public void Points_need_a_room()
     {
         Assert.Throws<ArgumentNullException>(() => RoomPoint.ForEnemies(null!));
