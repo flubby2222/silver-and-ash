@@ -334,7 +334,7 @@ internal sealed class MissingCoreMember(string member)
 
 /// <summary>
 /// The internal members of the core the bot needs (placing the player, giving him keys, placing an enemy, what the
-/// player stood on last). The bot
+/// player stood on last, who waits for a turn to attack). The bot
 /// reaches them by reflection instead of opening the core (no InternalsVisibleTo for a tool); a renamed member stops the
 /// run at once.
 /// </summary>
@@ -352,6 +352,61 @@ internal static class CoreInternals
 
     // Height of the surface the player stands on, or has jumped or fallen off (issue #1780).
     private static readonly PropertyInfo? Stood = typeof(Player).GetProperty("LastStoodAt", Any);
+
+    // The attack turns of the world (issue #1403), which the core keeps to itself.
+    private static readonly FieldInfo? TurnsOfTheWorld = typeof(GameWorld).GetField("_turns", Any);
+
+    private static readonly Type? Turns = TurnsOfTheWorld?.FieldType;
+
+    private static readonly FieldInfo? Waits = Turns?.GetField("_waits", Any);
+
+    private static readonly FieldInfo? LastTurns = Turns?.GetField("_lastTurn", Any);
+
+    private static readonly FieldInfo? KeepTicks = Turns?.GetField("_keepTicks", Any);
+
+    private static readonly Type? Wait = Turns?.GetNestedType("Wait", BindingFlags.NonPublic);
+
+    private static readonly PropertyInfo? WaitSince = Wait?.GetProperty("Since");
+
+    private static readonly PropertyInfo? WaitAskedAt = Wait?.GetProperty("AskedAt");
+
+    private static readonly PropertyInfo? WaitTargets = Wait?.GetProperty("Targets");
+
+    /// <summary>
+    /// Since when each enemy waits for its turn to attack, by its id: only those that still hold their place
+    /// (AttackTurnsBalance.KeepPlaceTime) and asked for a player - not a bat that is due but has no way.
+    /// </summary>
+    public static Dictionary<int, long> Waiting(GameWorld world)
+    {
+        var turns = TurnsIn(world);
+        var keep = (int)Value(KeepTicks, turns, "AttackTurns._keepTicks");
+        var waiting = new Dictionary<int, long>();
+        foreach (System.Collections.DictionaryEntry entry in (System.Collections.IDictionary)Value(Waits, turns, "AttackTurns._waits"))
+        {
+            var askedAt = (long)Read(WaitAskedAt, entry.Value!, "AttackTurns.Wait.AskedAt");
+            var targets = (IReadOnlyList<Player>)Read(WaitTargets, entry.Value!, "AttackTurns.Wait.Targets");
+            if (world.Ticks - askedAt <= keep && targets.Count > 0)
+            {
+                waiting[(int)entry.Key] = (long)Read(WaitSince, entry.Value!, "AttackTurns.Wait.Since");
+            }
+        }
+
+        return waiting;
+    }
+
+    /// <summary>The ids of the enemies that got a turn to attack in the last tick.</summary>
+    public static IEnumerable<int> TurnsGiven(GameWorld world) =>
+        ((Dictionary<int, long>)Value(LastTurns, TurnsIn(world), "AttackTurns._lastTurn"))
+            .Where(turn => turn.Value == world.Ticks)
+            .Select(turn => turn.Key);
+
+    private static object TurnsIn(GameWorld world) => Value(TurnsOfTheWorld, world, "GameWorld._turns");
+
+    private static object Value(FieldInfo? field, object of, string member) =>
+        (field ?? throw new MissingCoreMember(member)).GetValue(of)!;
+
+    private static object Read(PropertyInfo? property, object of, string member) =>
+        (property ?? throw new MissingCoreMember(member)).GetValue(of)!;
 
     public static float LastStoodAt(Player player) =>
         (float)(Stood ?? throw new MissingCoreMember("Player.LastStoodAt")).GetValue(player)!;

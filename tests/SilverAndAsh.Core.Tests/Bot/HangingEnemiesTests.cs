@@ -12,6 +12,9 @@ public class HangingEnemiesTests
 {
     private static readonly Balance Balance = Balance.Default;
 
+    // For a crowd that strikes all through the stay: the player must not die of it.
+    private static readonly Balance Tough = Balance with { Player = Balance.Player with { MaxHealth = 1_000_000 } };
+
     // An open hall of 16 by 16 cells with the player in its middle; ghouls and wardens start east of him, apart.
     private const int Size = 18;
 
@@ -26,16 +29,16 @@ public class HangingEnemiesTests
         public Vector3 At(float east, float south = 0f) => Middle + new Vector3(east, 0f, south);
     }
 
-    private static Hall HallWith(int ghouls, int wardens = 0, int skeletons = 0)
+    private static Hall HallWith(int ghouls, int wardens = 0, int skeletons = 0, Balance? balance = null)
     {
         var rows = Enumerable.Range(0, Size).Select(z => string.Concat(Enumerable.Range(0, Size).Select(x =>
             x == 0 || z == 0 || x == Size - 1 || z == Size - 1 ? "#" : x == 8 && z == 8 ? "P" : ".")));
         var level = LevelParser.Parse(string.Join('\n', rows)).WithEnemies(
-            Enumerable.Range(0, ghouls).Select(i => (11 + (2 * i), 8)), [], null,
+            Enumerable.Range(0, ghouls).Select(i => (11 + (2 * (i % 3)), 8 - (2 * (i / 3)))), [], null,
             Enumerable.Range(0, wardens).Select(i => (11 + (2 * i), 11)),
             Enumerable.Range(0, skeletons).Select(i => (12 + (2 * i), 5)));
         var open = Enumerable.Range(1, Size - 2).SelectMany(x => Enumerable.Range(1, Size - 2).Select(z => (x, z))).ToList();
-        var world = new GameWorld(level, 1, Balance, [], [new PlacedRoom(0, RoomKind.Start, "s", 0, 0, Size, Size, 0, open, [], [])]);
+        var world = new GameWorld(level, 1, balance ?? Balance, [], [new PlacedRoom(0, RoomKind.Start, "s", 0, 0, Size, Size, 0, open, [], [])]);
         var report = new Report();
         return new Hall(new Play(world, report, "test"), report, world.Rooms[0], world.Player.Position);
     }
@@ -46,6 +49,130 @@ public class HangingEnemiesTests
         var away = Vector3.Normalize(front.Body.Position - hall.World.Player.Position);
         return front.Body.Position + (away * (front.Body.Radius + back.Body.Radius - 0.02f));
     }
+
+    // Ghoul <k> of <of> on a ring round the player: within its reach (1.6 m), none touching another.
+    private static Vector3 OnTheRing(Hall hall, int k, int of) =>
+        hall.At(1.45f * MathF.Cos(k * MathF.Tau / of), 1.45f * MathF.Sin(k * MathF.Tau / of));
+
+    private static PlayerInput HoldOnTheRing(Hall hall, int inTheRing)
+    {
+        for (var k = 0; k < inTheRing; k++)
+        {
+            Play.PlaceEnemyAt(hall.World.Ghouls[k], OnTheRing(hall, k, inTheRing));
+        }
+
+        return PlayerInput.None;
+    }
+
+    // Issue #1889: nine round one player attack one after the other, so each waits longer for its turn than the 192 ticks
+    // a ghoul may stand still.
+    [Fact]
+    public void GhoulsThatWaitForTheirTurn_DoNotHang()
+    {
+        var hall = HallWith(ghouls: 9, balance: Tough);
+
+        hall.Stand(_ => HoldOnTheRing(hall, 9));
+
+        Assert.Equal(0, hall.Report.Findings);
+        Assert.True(hall.Report.Counted("ghoul: stood 192 ticks or more waiting for its turn to attack (not counted as hanging)") > 0);
+        Assert.All(hall.World.Ghouls, ghoul => Assert.Contains(hall.Play.Events, ev => ev is GhoulStruck struck && struck.GhoulId == ghoul.Id));
+    }
+
+    // A time between two attacks far longer than the stay: one strikes, and then no turn comes for anybody. They stand in
+    // reach and ask for one in every tick, and all of them hang.
+    [Fact]
+    public void GhoulsWhoseTurnNeverComes_Hang()
+    {
+        var hall = HallWith(ghouls: 3, balance: Tough with { AttackTurns = Balance.AttackTurns with { Gap = 100f } });
+
+        hall.Stand(_ => HoldOnTheRing(hall, 3));
+
+        Assert.Single(hall.Play.Events.OfType<GhoulWindUp>());
+        Assert.Equal(3, hall.Report.Findings);
+    }
+
+    // The others take their turns; one far out of reach asks for none.
+    [Fact]
+    public void AHangingGhoulAmongOnesThatWaitForTheirTurn_StillHangs()
+    {
+        var hall = HallWith(ghouls: 10, balance: Tough);
+        var caught = hall.World.Ghouls[9];
+
+        hall.Stand(_ =>
+        {
+            Play.PlaceEnemyAt(caught, hall.At(-6f, 4f));
+            return HoldOnTheRing(hall, 9);
+        });
+
+        Assert.Equal(1, hall.Report.Findings);
+        Assert.True(hall.Report.Counted("ghoul: stood 192 ticks or more waiting for its turn to attack (not counted as hanging)") > 0);
+        Assert.DoesNotContain(hall.Play.Events, ev => ev is GhoulStruck struck && struck.GhoulId == caught.Id);
+    }
+
+    // The enemy 1 asks; it last attacked (since) in tick 100 and waits since tick 140; now is tick 400, and the turns must
+    // have gone round within the last 192 ticks (after tick 208).
+    [Theory]
+    [InlineData("2:300", true)] // another got a turn
+    [InlineData("2:150 3:300", true)] // one each
+    [InlineData("1:100 2:300", true)] // its own turn is the attack the spell began with
+    [InlineData("1:101 2:300", false)] // it got a turn and did not attack
+    [InlineData("2:139,300", true)] // one of the two before it began to wait
+    [InlineData("2:140,300", false)] // another came twice before it
+    [InlineData("2:150 3:200,300", false)]
+    [InlineData("2:209", true)]
+    [InlineData("2:208", false)] // no turn for anybody for too long
+    [InlineData("1:90", false)]
+    [InlineData("", false)]
+    public void TheTurnOfAWaitingEnemy_MayStillCome(string turns, bool expected)
+    {
+        var given = turns.Split(' ', StringSplitOptions.RemoveEmptyEntries)
+            .Select(enemy => enemy.Split(':'))
+            .ToDictionary(enemy => int.Parse(enemy[0]), enemy => enemy[1].Split(',').Select(long.Parse).ToList());
+
+        Assert.Equal(expected, TurnQueue.MayStillCome(1, since: 100, waitingSince: 140, now: 400, within: 192, given));
+    }
+
+    // What the tool reads of the core: one that asked holds its place for AttackTurnsBalance.KeepPlaceTime (60 ticks); one
+    // that is due but has no way to anybody (a bat by a teleporter) waits for no turn.
+    [Fact]
+    public void WaitingForATurn_IsReadFromTheWorld_AsLongAsThePlaceIsKept()
+    {
+        var hall = HallWith(ghouls: 3);
+        var field = typeof(GameWorld).GetField("_turns", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+        var turns = (AttackTurns)field!.GetValue(hall.World)!;
+        var (first, second, due) = (hall.World.Ghouls[0], hall.World.Ghouls[1], hall.World.Ghouls[2]);
+        PlayerInput Away()
+        {
+            for (var k = 0; k < 3; k++)
+            {
+                Play.PlaceEnemyAt(hall.World.Ghouls[k], hall.At(-6f, (2f * k) - 2f));
+            }
+
+            return PlayerInput.None;
+        }
+
+        hall.Play.Face(hall.At(-6f)); // all three in view: one out of it may not ask at once (AttackTurnsBalance.BehindDelay)
+        hall.Play.Tick(Away());
+        Assert.True(turns.TryTake(first, [hall.World.Player], 30));
+        Assert.False(turns.TryTake(second, [hall.World.Player], 30));
+        turns.IsDue(due);
+
+        Assert.Equal([second.Id], CoreInternals.Waiting(hall.World).Keys);
+        Assert.Equal([first.Id], CoreInternals.TurnsGiven(hall.World));
+
+        for (var i = 0; i < 60; i++)
+        {
+            hall.Play.Tick(Away());
+        }
+
+        Assert.Contains(second.Id, CoreInternals.Waiting(hall.World).Keys);
+        hall.Play.Tick(Away());
+        Assert.Empty(CoreInternals.Waiting(hall.World));
+    }
+
+    // The leap of the stronger ghoul takes a turn as a blow does: it counts as an attack.
+    [Fact]
+    public void TheAnnouncementOfALeap_IsAnAttack() => Assert.Equal(7, HangingEnemies.Attacker(new GhoulLeapAnnounced(7)));
 
     [Fact]
     public void TwoGhoulsCaughtAtOneEdge_AreNoQueue_TheOneInFrontHangs()

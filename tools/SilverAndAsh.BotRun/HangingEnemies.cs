@@ -17,8 +17,9 @@ namespace SilverAndAsh.BotRun;
 /// the same room with him), and for <see cref="Kind.Ticks"/> ticks in a row starts no attack and reaches no new ground:
 /// it stays within its own body radius (flat) of places it has been since its last attack - so one going to and fro
 /// hangs as well as one standing. The number of ticks comes from the balancing: the longest pause a healthy one of its
-/// kind takes standing still between two attacks, twice over. One instance is one run over all its seeds (no static
-/// state).
+/// kind takes standing still between two attacks, twice over. One that waits for its turn to attack does not hang,
+/// however long its turn takes (<see cref="TurnQueue"/>, issue #1889). One instance is one run over all its seeds (no
+/// static state).
 /// </summary>
 internal sealed class HangingEnemies
 {
@@ -42,6 +43,9 @@ internal sealed class HangingEnemies
     // shows and a kind close to hanging can be replayed (issue #699).
     private readonly Dictionary<string, int> _watched = [];
     private readonly LongestStillSpells _longest = new();
+
+    // The longest spell of a kind that reached the threshold and was no finding, because it waited for its turn.
+    private readonly Dictionary<string, StillSpell> _longestWait = [];
 
     /// <summary>
     /// One kind of enemy: its name, its body radius (it hangs while it stays within it), the longest pause it takes
@@ -84,6 +88,7 @@ internal sealed class HangingEnemies
             {
                 GhoulWindUp w => w.GhoulId,
                 GhoulStruck s => s.GhoulId,
+                GhoulLeapAnnounced l => l.GhoulId,
                 _ => null,
             }),
         new(
@@ -191,6 +196,11 @@ internal sealed class HangingEnemies
         foreach (var kind in Kinds)
         {
             Console.WriteLine(_longest.Line(kind.Name, _watched.GetValueOrDefault(kind.Name), kind.Ticks(Play.Balance)));
+            if (_longestWait.TryGetValue(kind.Name, out var wait))
+            {
+                Console.WriteLine(string.Create(CultureInfo.InvariantCulture,
+                    $"stuck: {kind.Name}: longest spell that was no finding because it waited for its turn {wait.Ticks} ticks ({wait.Kind} {wait.EnemyId}, seed {wait.Seed}, {wait.Place})"));
+            }
         }
     }
 
@@ -314,6 +324,7 @@ internal sealed class HangingEnemies
         var ticks = StandFor * inRoom.Max(watch => watch.Threshold);
         var lastAttack = new Dictionary<int, long>();
         var spot = place with { Name = $"{place.Name} {where}" };
+        var turns = new TurnQueue();
         foreach (var watch in watches)
         {
             watch.Restart(world);
@@ -322,6 +333,7 @@ internal sealed class HangingEnemies
         for (var i = 0; i < ticks; i++)
         {
             play.Tick(input(i));
+            turns.Note(world);
             foreach (var id in world.Events.Select(Attacker).OfType<int>())
             {
                 lastAttack[id] = world.Ticks;
@@ -329,7 +341,7 @@ internal sealed class HangingEnemies
 
             foreach (var watch in watches)
             {
-                Observe(play, report, spot, where, watch, lastAttack);
+                Observe(play, report, spot, where, watch, lastAttack, turns);
             }
         }
 
@@ -344,7 +356,7 @@ internal sealed class HangingEnemies
         }
     }
 
-    private void Observe(Play play, Report report, Place place, string where, Watch watch, Dictionary<int, long> lastAttack)
+    private void Observe(Play play, Report report, Place place, string where, Watch watch, Dictionary<int, long> lastAttack, TurnQueue turns)
     {
         var world = play.World;
         var enemy = watch.Enemy;
@@ -386,6 +398,13 @@ internal sealed class HangingEnemies
             return;
         }
 
+        // It waits for its turn to attack (issue #1889). Not started anew: as soon as the wait is none any more, it hangs.
+        if (turns.Awaits(enemy.Id, watch.Since, watch.Threshold))
+        {
+            Excuse(report, watch, spell);
+            return;
+        }
+
         if (!watch.Reported)
         {
             watch.Reported = true;
@@ -393,6 +412,21 @@ internal sealed class HangingEnemies
             var others = Everyone(world).Where(other => other != enemy && !IsDead(other)).Select(other => Play.Distance(other.Body.Position, at)).DefaultIfEmpty(float.PositiveInfinity).Min();
             report.Finding(string.Create(CultureInfo.InvariantCulture,
                 $"{play.Context} ({where}): {watch.Kind.Name} {enemy.Id} hangs from tick {watch.Since} to {world.Ticks}: no new ground (within {watch.Kind.Radius:0.00} m of where it had been) for {still} ticks without an attack, state {watch.Kind.State(enemy)}, at ({at.X:0.00}, {at.Y:0.00}, {at.Z:0.00}) cell {cell.X},{cell.Z}, player at ({prey.Position.X:0.00}, {prey.Position.Z:0.00}) {Play.Distance(prey.Position, at):0.00} m away, {(float.IsInfinity(others) ? "no other enemy" : "next enemy " + others.ToString("0.00", CultureInfo.InvariantCulture) + " m away")}"));
+        }
+    }
+
+    // Counted once per spell, so a level where that happens a lot still shows, and the longest one of the run is named.
+    private void Excuse(Report report, Watch watch, StillSpell spell)
+    {
+        if (!watch.Excused)
+        {
+            watch.Excused = true;
+            report.Count($"{watch.Kind.Name}: stood {watch.Threshold} ticks or more waiting for its turn to attack (not counted as hanging)");
+        }
+
+        if (!_longestWait.TryGetValue(spell.Kind, out var longest) || spell.Ticks > longest.Ticks)
+        {
+            _longestWait[spell.Kind] = spell;
         }
     }
 
@@ -409,8 +443,8 @@ internal sealed class HangingEnemies
     // Every enemy of the world, also the crypt wardens: they are not watched, but a ghoul may queue behind one.
     private static IEnumerable<ITarget> Everyone(GameWorld world) => Kinds.SelectMany(kind => kind.All(world)).Concat(world.CryptWardens);
 
-    // The id of the enemy whose attack the event is, else null.
-    private static int? Attacker(GameEvent ev) => ev switch
+    /// <summary>The id of the enemy whose attack the event is, else null.</summary>
+    internal static int? Attacker(GameEvent ev) => ev switch
     {
         CryptWardenWindUp w => w.WardenId,
         CryptWardenStruck s => s.WardenId,
@@ -492,6 +526,9 @@ internal sealed class HangingEnemies
 
         public bool Reported { get; set; }
 
+        /// <summary>Whether the spell since <see cref="Since"/> has been counted as a wait for its turn.</summary>
+        public bool Excused { get; set; }
+
         public void Restart(GameWorld world)
         {
             _ground.Clear();
@@ -506,6 +543,7 @@ internal sealed class HangingEnemies
         {
             Since = world.Ticks;
             Pressed = 0;
+            Excused = false;
         }
 
         /// <summary>Takes in where it is now: more than its radius from everywhere it has been, it starts anew.</summary>
