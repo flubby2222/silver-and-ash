@@ -58,6 +58,13 @@ internal sealed class TexturedModel : IDisposable
     /// <summary>The corners (relative to the pivot) and the triangles (three indices each) of part <paramref name="index"/>, to cut a shell from (issue #1312).</summary>
     public (IReadOnlyList<Vector3> Positions, IReadOnlyList<ushort> Indices) Geometry(int index) => (_parts[index].Positions, _parts[index].Indices);
 
+    /// <summary>
+    /// The drawn surface of the whole model for what sticks in it (issue #1875); only the parts <paramref name="solid"/> says
+    /// yes to (null: all) - a loose bolt or a flying hook is no place to stick in. Made anew: ask once, with the view.
+    /// </summary>
+    public FigureSkin Skin(Func<int, bool>? solid = null) =>
+        new(_parts.Select((part, index) => ((IReadOnlyList<Vector3>)part.Positions, (IReadOnlyList<ushort>)(solid?.Invoke(index) ?? true ? part.Indices : []))));
+
     /// <summary>The normals and texture coordinates of the corners of part <paramref name="index"/>, and its texture (issue #1443: to break it apart).</summary>
     public (IReadOnlyList<Vector3> Normals, IReadOnlyList<Vector2> TexCoords, Texture2D Texture) Surface(int index) =>
         (_parts[index].Normals, _parts[index].TexCoords, _parts[index].Texture);

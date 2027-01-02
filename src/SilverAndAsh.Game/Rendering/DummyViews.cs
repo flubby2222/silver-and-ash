@@ -1,6 +1,7 @@
 using System.Numerics;
 using Raylib_cs;
 using SilverAndAsh.Core.Gameplay;
+using SilverAndAsh.Core.Presentation;
 
 namespace SilverAndAsh.Game.Rendering;
 
@@ -16,8 +17,8 @@ internal interface IDummyView
     /// <summary>Advances the animations by the real time of the last frame.</summary>
     void Update(float frameSeconds);
 
-    /// <summary>Draws one dummy. Call between BeginMode3D and EndMode3D.</summary>
-    void Draw(TrainingDummy dummy);
+    /// <summary>Draws one dummy, which notes in <paramref name="shown"/> where its parts are (issue #1875). Call between BeginMode3D and EndMode3D.</summary>
+    void Draw(TrainingDummy dummy, DrawnFigure? shown = null);
 }
 
 /// <summary>
@@ -47,6 +48,8 @@ internal sealed class PlaceholderDummyView : IDummyView
         (new(1.0f, 0.1f, 0.1f), new(0f, 1.3f, 0f), Wood),       // arms
         (new(0.3f, 0.3f, 0.3f), new(0f, 1.6f, 0f), Sack),       // head
     ];
+
+    private static readonly FigureSkin Skin = FigureSkin.OfBoxes(Parts.Select(part => (part.Size, part.Centre)));
 
     private readonly Dictionary<int, State> _states = [];
 
@@ -81,7 +84,7 @@ internal sealed class PlaceholderDummyView : IDummyView
         }
     }
 
-    public void Draw(TrainingDummy dummy)
+    public void Draw(TrainingDummy dummy, DrawnFigure? shown = null)
     {
         var state = StateOf(dummy.Id);
         var placement = Matrix4x4.CreateTranslation(dummy.Position);
@@ -96,11 +99,12 @@ internal sealed class PlaceholderDummyView : IDummyView
             placement = Matrix4x4.CreateFromAxisAngle(axis, state.TiltDegrees * MathF.PI / 180f) * placement;
         }
 
+        shown?.Show(Skin, [placement]);
         foreach (var (size, centre, color) in Parts)
         {
             var flashColor = state.FlashIsCritical ? CriticalFlashColor : FlashColor;
-            var shown = state.Flash > 0f ? Blend(color, flashColor, state.Flash) : color;
-            ShadedBox.Draw(Matrix4x4.CreateTranslation(centre) * placement, size, shown);
+            var flashing = state.Flash > 0f ? Blend(color, flashColor, state.Flash) : color;
+            ShadedBox.Draw(Matrix4x4.CreateTranslation(centre) * placement, size, flashing);
         }
     }
 

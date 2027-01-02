@@ -19,9 +19,9 @@ internal partial interface ICryptWardenView : IDisposable
     /// goes on unchanged under it, and the star is never covered by the flash. <paramref name="healFlash"/> brightens the
     /// figure after another warden's ring healed it (issue #1608); the flash of a hit goes first. <paramref name="recoil"/>
     /// lays the pose of a blow over it all (issue #1686); the star stays in the eye of that pose. <paramref name="woundLight"/>
-    /// is the light of the ember in the back (issue #1802, <see cref="CryptWardenWoundLook.Light"/>).
+    /// is the light of the ember in the back (issue #1802, <see cref="CryptWardenWoundLook.Light"/>). It notes in <paramref name="shown"/> where its parts are (issue #1875).
     /// </summary>
-    void Draw(WardenFilm film, float star, Vector3 position, Vector3 facing, HitReaction reaction, float healFlash, WardenRecoil recoil = default, float woundLight = 1f);
+    void Draw(WardenFilm film, float star, Vector3 position, Vector3 facing, HitReaction reaction, float healFlash, WardenRecoil recoil = default, float woundLight = 1f, DrawnFigure? shown = null);
 }
 
 /// <summary>Loading the crypt warden's view and drawing the showroom's wardens.</summary>
@@ -63,10 +63,10 @@ internal static class CryptWardenEnemyViews
     /// Draws every living crypt warden of <paramref name="wardens"/> that is out of its hiding place and that
     /// <paramref name="view"/> may see, in the pose of its blow or its call (<see cref="CryptWardenReactions.FilmOf"/>;
     /// at rest outside both), a star in its eye while it can be countered, flashing and giving way by <paramref name="reactions"/>
-    /// after a hit, brightening by <paramref name="signs"/> after a heal. Call between BeginFigures and EndFigures.
+    /// after a hit, brightening by <paramref name="signs"/> after a heal; where they are goes into <paramref name="figures"/> (issue #1875). Call between BeginFigures and EndFigures.
     /// </summary>
     public static void DrawEnemies(
-        this ICryptWardenView figure, IReadOnlyList<CryptWarden> wardens, CryptWardenReactions reactions, CryptWardenHealSigns signs, ViewCone view)
+        this ICryptWardenView figure, IReadOnlyList<CryptWarden> wardens, CryptWardenReactions reactions, CryptWardenHealSigns signs, ViewCone view, DrawnFigures figures)
     {
         foreach (var warden in wardens.Where(warden => (!warden.IsDead || reactions.StillStands(warden.Id)) && !warden.Emergence.IsHidden))
         {
@@ -78,7 +78,7 @@ internal static class CryptWardenEnemyViews
             {
                 figure.Draw(
                     film, reactions.StarOf(warden), shown, warden.Facing, reactions.Of(warden.Id),
-                    signs.FlashOf(warden.Id), recoil, reactions.WoundLightOf(warden));
+                    signs.FlashOf(warden.Id), recoil, reactions.WoundLightOf(warden), figures.Of(warden.Id));
             }
         }
     }
@@ -93,11 +93,12 @@ internal sealed partial class ModelCryptWardenView(TexturedModel model, Textured
     private static readonly int EyesIndex = IndexOf(CryptWardenLook.Eyes);
     private static readonly int TorsoIndex = IndexOf(CryptWardenLook.Torso);
 
+    private readonly FigureSkin _skin = model.Skin();
     private readonly Vector3[] _pivots = model.Rig.Pivots.ToArray();
     private readonly Matrix4x4[] _posed = new Matrix4x4[CryptWardenLook.Parts.Count];
     private readonly Matrix4x4[] _frames = new Matrix4x4[CryptWardenLook.Parts.Count];
 
-    public void Draw(WardenFilm film, float star, Vector3 position, Vector3 facing, HitReaction reaction, float healFlash, WardenRecoil recoil = default, float woundLight = 1f)
+    public void Draw(WardenFilm film, float star, Vector3 position, Vector3 facing, HitReaction reaction, float healFlash, WardenRecoil recoil = default, float woundLight = 1f, DrawnFigure? shown = null)
     {
         CryptWardenSwing.Pose(film, _pivots, _posed);
         WardenRecoilPose.Apply(recoil, _pivots, _posed);
@@ -107,6 +108,8 @@ internal sealed partial class ModelCryptWardenView(TexturedModel model, Textured
         {
             _frames[i] = _posed[i] * place;
         }
+
+        shown?.Show(_skin, _frames);
 
         // The flash and its colours as the ghoul's: white, blood red for a critical hit - and before the brightening of a heal.
         var (colour, amount) = reaction.Flash > 0f
@@ -177,7 +180,7 @@ internal sealed partial class PlaceholderCryptWardenView : ICryptWardenView
     private static readonly EnemyEyes BoxEye = new([Vector3.Zero], EnemyEyes.CryptWarden.Scale);
 
     // The boxes have no pose of a blow: they keep the jerk.
-    public void Draw(WardenFilm film, float star, Vector3 position, Vector3 facing, HitReaction reaction, float healFlash, WardenRecoil recoil = default, float woundLight = 1f)
+    public void Draw(WardenFilm film, float star, Vector3 position, Vector3 facing, HitReaction reaction, float healFlash, WardenRecoil recoil = default, float woundLight = 1f, DrawnFigure? shown = null)
     {
         var body = reaction.Jerk * ModelPlacement.Place(position, facing);
         var flash = reaction.Critical ? GhoulAnimations.CriticalFlashColor : GhoulAnimations.FlashColor;

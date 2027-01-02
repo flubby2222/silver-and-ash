@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- A measuring tool (issue #1875) that borrows from the tests how the enemies are drawn without a window. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../tests/SilverAndAsh.Core.Tests/Presentation/EnemiesAsDrawn.cs" />
+    <Compile Include="../../tests/SilverAndAsh.Core.Tests/Presentation/KnifeThrows.cs" />
+    <Compile Include="../../tests/SilverAndAsh.Core.Tests/Presentation/KnifeTrailEnds.cs" />
+    <ProjectReference Include="../../src/SilverAndAsh.Core/SilverAndAsh.Core.csproj" />
+  </ItemGroup>
+</Project>

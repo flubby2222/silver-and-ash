@@ -35,9 +35,9 @@ internal interface IBatView
     /// <summary>
     /// Draws one bat (nothing once its body is gone), turned towards <paramref name="lookAt"/> (the player's eyes).
     /// <paramref name="healFlash"/> brightens it after a crypt warden's ring healed it (issue #1608); a hit flash goes
-    /// first. Call between BeginMode3D and EndMode3D.
+    /// first. It notes in <paramref name="shown"/> where its parts are (issue #1875). Call between BeginMode3D and EndMode3D.
     /// </summary>
-    void Draw(Bat bat, Vector3 lookAt, float healFlash);
+    void Draw(Bat bat, Vector3 lookAt, float healFlash, DrawnFigure? shown = null);
 }
 
 /// <summary>
@@ -57,6 +57,7 @@ internal sealed class ModelBatView(TexturedModel model, LevelShader shader) : IB
     private static readonly int Head = BatPose.Parts.ToList().FindIndex(part => part.Name == BatPose.Head);
 
     private readonly Dictionary<int, State> _states = [];
+    private readonly FigureSkin _skin = model.Skin();
     private readonly BatMotion _motion = new();
     private readonly HitRecoils _recoils = new(HitRecoilProfile.Bat);
     private float _frameSeconds;
@@ -106,7 +107,7 @@ internal sealed class ModelBatView(TexturedModel model, LevelShader shader) : IB
         }
     }
 
-    public void Draw(Bat bat, Vector3 lookAt, float healFlash)
+    public void Draw(Bat bat, Vector3 lookAt, float healFlash, DrawnFigure? shown = null)
     {
         ArgumentNullException.ThrowIfNull(bat);
         if (bat.IsGone)
@@ -148,6 +149,7 @@ internal sealed class ModelBatView(TexturedModel model, LevelShader shader) : IB
             Matrix4x4.CreateRotationY(recoil.Yaw) *
             Matrix4x4.CreateTranslation(look.Place);
         model.Rig.Pose(_turns, figure, _frames);
+        shown?.Show(_skin, _frames);
 
         // A hit flash goes first; the tint of a status (the frost of Grave Chill, issue #775) last.
         var (tint, amount) = state.Flash > 0f ? (FlashColor, state.Flash)
@@ -252,7 +254,7 @@ internal sealed class PlaceholderBatView : IBatView
         }
     }
 
-    public void Draw(Bat bat, Vector3 lookAt, float healFlash)
+    public void Draw(Bat bat, Vector3 lookAt, float healFlash, DrawnFigure? shown = null)
     {
         ArgumentNullException.ThrowIfNull(bat);
         if (bat.IsGone)

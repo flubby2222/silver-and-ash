@@ -28,9 +28,10 @@ internal interface IGhoulView
     /// <summary>
     /// Draws one ghoul at <paramref name="shownPosition"/> in <paramref name="level"/>, whose walls its falling body keeps out of (nothing
     /// once its body is gone), shaken by <paramref name="tremble"/> if it trembles (issue #1529). <paramref name="healFlash"/>
-    /// brightens it after a crypt warden's ring healed it (issue #1608); a hit flash goes first. Call between BeginMode3D and EndMode3D.
+    /// brightens it after a crypt warden's ring healed it (issue #1608); a hit flash goes first. It notes in <paramref name="shown"/>
+    /// where its parts are (issue #1875). Call between BeginMode3D and EndMode3D.
     /// </summary>
-    void Draw(Ghoul ghoul, Vector3 shownPosition, Level level, float healFlash, EnemyTremble tremble);
+    void Draw(Ghoul ghoul, Vector3 shownPosition, Level level, float healFlash, EnemyTremble tremble, DrawnFigure? shown = null);
 
     /// <summary>
     /// The crawling of the ghoul <paramref name="ghoulId"/> as this view draws it (phase and weight), or null when the view does not
@@ -199,6 +200,8 @@ internal sealed class ModelGhoulView(TexturedModel ordinaryModel, LevelShader sh
     private readonly GhoulStaggers _staggers = new();
     private readonly GhoulLeapSteps _leapSteps = new();
     private readonly Dictionary<int, GhoulRecoilBody> _reacting = [];
+    private readonly FigureSkin _skin = ordinaryModel.Skin();
+    private readonly FigureSkin? _strongSkin = strongModel?.Skin();
     private readonly int _head = IndexOfHead(ordinaryModel);
     private readonly int _strongHead = strongModel is null ? -1 : IndexOfHead(strongModel);
     private readonly Matrix4x4[] _turns = new Matrix4x4[GhoulPose.Parts.Count];
@@ -227,7 +230,7 @@ internal sealed class ModelGhoulView(TexturedModel ordinaryModel, LevelShader sh
             ? gait with { Shown = _strikes.ShownOf(ghoulId), Recoil = _reacting.GetValueOrDefault(ghoulId) }
             : null;
 
-    public void Draw(Ghoul ghoul, Vector3 shownPosition, Level level, float healFlash, EnemyTremble tremble)
+    public void Draw(Ghoul ghoul, Vector3 shownPosition, Level level, float healFlash, EnemyTremble tremble, DrawnFigure? shown = null)
     {
         ArgumentNullException.ThrowIfNull(ghoul);
         ArgumentNullException.ThrowIfNull(tremble);
@@ -315,6 +318,8 @@ internal sealed class ModelGhoulView(TexturedModel ordinaryModel, LevelShader sh
             model.Rig.Pose(_turns, figure, _frames);
         }
 
+        shown?.Show(strong ? _strongSkin! : _skin, _frames);
+
         // A hit flashes over the brightening of a heal, and both over the tint of a status (the frost of Grave Chill, issue #775).
         var (colour, amount) = state.Flash > 0f ? (state.FlashColor, state.Flash)
             : healFlash > 0f ? (CryptWardenHealSignView.Tint, healFlash)
@@ -388,7 +393,7 @@ internal sealed class PlaceholderGhoulView : IGhoulView
 
     public GhoulMotion? GaitOf(int ghoulId) => null;
 
-    public void Draw(Ghoul ghoul, Vector3 shownPosition, Level level, float healFlash, EnemyTremble tremble)
+    public void Draw(Ghoul ghoul, Vector3 shownPosition, Level level, float healFlash, EnemyTremble tremble, DrawnFigure? shown = null)
     {
         ArgumentNullException.ThrowIfNull(ghoul);
         ArgumentNullException.ThrowIfNull(tremble);

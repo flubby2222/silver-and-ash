@@ -46,6 +46,7 @@ internal sealed class ModelGormView(TexturedModel model, LevelShader shader) : I
     private static readonly HashSet<int> Phase2Parts =
         [GormPose.IndexOf(GormPose.Torso), GormPose.IndexOf(GormPose.Head), GormPose.IndexOf(GormPose.Jaw)];
 
+    private readonly FigureSkin _skin = model.Skin(part => part < GormPose.BodyPartCount);   // not the chain and the hook
     private readonly GormAnimator _animator = new();
     private readonly Matrix4x4[] _turns = new Matrix4x4[GormPose.Parts.Count];
     private readonly Matrix4x4[] _frames = new Matrix4x4[GormPose.Parts.Count];
@@ -119,7 +120,7 @@ internal sealed class ModelGormView(TexturedModel model, LevelShader shader) : I
     {
     }
 
-    public void Draw(Gorm gorm, float frameSeconds, EnemyTremble tremble)
+    public void Draw(Gorm gorm, float frameSeconds, EnemyTremble tremble, DrawnFigure? shown = null)
     {
         ArgumentNullException.ThrowIfNull(gorm);
         ArgumentNullException.ThrowIfNull(tremble);
@@ -141,6 +142,8 @@ internal sealed class ModelGormView(TexturedModel model, LevelShader shader) : I
         {
             _frames[part] *= Matrix4x4.CreateTranslation(shake);
         }
+
+        shown?.Show(_skin, _frames);
 
         // The ring of Marked and Leech first, round the body that is then drawn over it (issue #890); the chain and the hook
         // are not part of the silhouette's ring.

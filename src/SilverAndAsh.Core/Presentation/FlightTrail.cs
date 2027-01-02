@@ -44,8 +44,11 @@ public readonly record struct TrailPiece(Vector3 From, Vector3 To, byte Opacity)
 /// </summary>
 public readonly record struct TrailHead(Vector3 Point, Vector3 Direction, float StillToFly, float Beside = 0f);
 
-/// <summary>A point the way of the flying thing <paramref name="Id"/> ran over in this tick: where it glanced off or where it ended.</summary>
-public readonly record struct TrailTurn(int Id, Vector3 Point);
+/// <summary>
+/// A point the way of the flying thing <paramref name="Id"/> ran over in this tick: where it glanced off or where it ended.
+/// <paramref name="IntoFigure"/> is the direction (length 1) it flew in if it ended in somebody, null everywhere else.
+/// </summary>
+public readonly record struct TrailTurn(int Id, Vector3 Point, Vector3? IntoFigure = null);
 
 /// <summary>
 /// The trail behind things that fly (issue #831): the looks of every kind - one entry each, all numbers in this one
@@ -72,7 +75,7 @@ public static class FlightTrail
     public static TrailTurn? OfKnife(GameEvent gameEvent) => gameEvent switch
     {
         KnifeRicocheted glanced => new TrailTurn(glanced.KnifeId, glanced.Point),
-        KnifeStuck stuck => new TrailTurn(stuck.KnifeId, stuck.Point),
+        KnifeStuck stuck => new TrailTurn(stuck.KnifeId, stuck.Point, stuck.TargetId is null ? null : stuck.Direction),
         _ => null,
     };
 
@@ -265,7 +268,8 @@ public static class FlightTrail
 /// corner) to where it is now; when the thing is gone, the trail runs out into the end of its way. Between two ticks
 /// (<c>alpha</c>) the thing moves evenly along its way. A thing out of a hand (<see cref="TrailLook.Hand"/>) is
 /// drawn beside the start of its way, with its trail: in one straight run from the hand to where it will first hit
-/// (<see cref="TrailLook.Converge"/>). No game state: the world does not know of it.
+/// (<see cref="TrailLook.Converge"/>). A knife about to hit a figure is drawn into the skin of that figure (issue #1875):
+/// its way bends there over the last metres. No game state: the world does not know of it.
 /// <para>
 /// Feed it only after ticks in which the world went on. A thing that stands where it stood (a paused world) keeps its
 /// way all the same - but the trails that are running out cannot know of a pause.
@@ -273,12 +277,18 @@ public static class FlightTrail
 /// </summary>
 public sealed class FlightTrails(TrailLook look, Func<GameEvent, TrailTurn?> turnOf)
 {
+    /// <summary>A knife leaves its line for the place where it will sit in a figure at most so many metres before it (issue #1875).</summary>
+    public const float BendMetres = 3f;
+
     private readonly Dictionary<int, Way> _flying = [];
     private readonly List<Way> _ended = [];
     private readonly List<TrailTurn> _turns = [];
 
     // Where every target stood at the last tick of the knives, by its number: what it moved since is its pace.
     private readonly Dictionary<int, Vector3> _stood = [];
+
+    // Whether there was a picture since the last tick: until then a way that ended keeps the number of its thing.
+    private bool _shown;
 
     /// <summary>The look of these trails.</summary>
     public TrailLook Look { get; } = look ?? throw new ArgumentNullException(nameof(look));
@@ -299,9 +309,10 @@ public sealed class FlightTrails(TrailLook look, Func<GameEvent, TrailTurn?> tur
     /// One tick for the throwing knives in flight. <paramref name="level"/> and <paramref name="targets"/> are what
     /// can stop a knife: a knife out of the hand is drawn straight to the first of them it will meet on its line -
     /// asked anew every tick, and with every target going on as it went in this tick (issue #842), so one that walks
-    /// into the line does not surprise the knife.
+    /// into the line does not surprise the knife. With <paramref name="figures"/> a knife about to hit one of them bends to
+    /// where it will sit in its drawn skin (<see cref="KnifeSeat"/>), over the last <see cref="BendMetres"/>.
     /// </summary>
-    public void Step(IReadOnlyList<ThrownKnife> knives, Level level, IEnumerable<ITarget> targets)
+    public void Step(IReadOnlyList<ThrownKnife> knives, Level level, IEnumerable<ITarget> targets, DrawnFigures? figures = null)
     {
         ArgumentNullException.ThrowIfNull(knives);
         ArgumentNullException.ThrowIfNull(level);
@@ -310,11 +321,121 @@ public sealed class FlightTrails(TrailLook look, Func<GameEvent, TrailTurn?> tur
         Step(
             knives.Select(knife => (knife.Id, knife.PreviousPosition, knife.Position)),
             (from, direction, perTick) => ThrownKnives.FreeAhead(level, now, from, direction, Look.Converge, perTick, MovedInThisTick, knives.FirstOrDefault(knife => knife.Position == from)));
+        if (figures is not null)
+        {
+            foreach (var knife in knives)
+            {
+                if (_flying.TryGetValue(knife.Id, out var way))
+                {
+                    var (free, aside) = SeatAhead(knife, way, level, now, figures);
+                    way.BendTo(way.Length + free, aside);
+                }
+            }
+        }
+
         _stood.Clear();
         foreach (var target in now)
         {
             _stood[target.Id] = target.Body.Position;
         }
+    }
+
+    /// <summary>
+    /// The knife <paramref name="id"/>, which ended since the last picture, sits at <paramref name="seat"/> in the picture, not
+    /// where it hit in the rules (issue #1875): its trail ends there too. Nothing for a thing these trails do not know.
+    /// </summary>
+    public void EndAt(int id, Vector3 seat)
+    {
+        foreach (var way in _ended)
+        {
+            if (way.EndedAs == id)
+            {
+                way.BendTo(way.Length, seat - way.Last);
+            }
+        }
+    }
+
+    /// <summary>
+    /// How the knife <paramref name="id"/>, which ended since the last picture (<see cref="Shown"/>) flying along
+    /// <paramref name="direction"/>, was drawn when it came to where it hit; null for one these trails do not know. What it was
+    /// drawn towards counts, not its line: so it goes straight on into the limb before it, though that has moved since.
+    /// </summary>
+    public KnifeHit? HitOf(int id, Vector3 direction)
+    {
+        foreach (var way in _ended)
+        {
+            if (way.EndedAs == id)
+            {
+                return Hit(way.EndOnLine(direction), direction, way.Length, way.Aside, way.Before + way.BesideAt(way.StretchStart));
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// Call at the end of every picture. The next tick then forgets which knives have ended; two ticks in one picture do not,
+    /// so that a knife that ended in the first of them still gets its seat (<see cref="HitOf"/>, <see cref="EndAt"/>).
+    /// </summary>
+    public void Shown() => _shown = true;
+
+    // How many metres `knife` still has before the figure it will hit and how far beside that point of its line it will sit
+    // in the drawn skin. If none is that near: back onto its line in one tick.
+    private (float Free, Vector3 Aside) SeatAhead(ThrownKnife knife, Way way, Level level, List<ITarget> targets, DrawnFigures figures)
+    {
+        var before = way.Aside;
+        way.Aside = Vector3.Zero;
+        var perTick = knife.Speed * SimulationClock.SecondsPerTick;
+        var free = ThrownKnives.FreeAhead(level, targets, knife.Position, knife.Direction, BendMetres, perTick, MovedInThisTick, knife);
+        if (free < MathF.Min(BendMetres, knife.RangeLeft))
+        {
+            // The figures were last drawn before this tick moved the targets: one step more than the knife has ticks to fly.
+            var steps = MathF.Ceiling(free / perTick) + 1f;
+            var hit = knife.Position + (knife.Direction * free);
+            if ((MetAt(targets, hit, steps, 0.02f) ?? MetAt(targets, hit, steps, knife.Width.Enemies + 0.02f)) is { } met
+                && figures.InTheLastPicture(met.Id) is { } figure)
+            {
+                var point = hit - (MovedInThisTick(met) * steps);
+                var at = knife.Position + way.BesideAt(way.Length) + point - hit;
+                if (KnifeSeat.Find(figure, Hit(point, knife.Direction, way.Length + free, before, at)) is { } seat)
+                {
+                    way.Aside = seat.Point - point;
+                    return (free, way.Aside);
+                }
+            }
+        }
+
+        return (perTick, Vector3.Zero);
+    }
+
+    // A knife that hits at `point` in the rules and is drawn at `at`, on the way to `aside` of that point; when it is as good as there, along `direction` as in the rules.
+    private static KnifeHit Hit(Vector3 point, Vector3 direction, float flown, Vector3 aside, Vector3 at)
+    {
+        var ahead = point + aside - at;
+        return new KnifeHit(point, direction, flown, point + aside, Vector3.Dot(ahead, direction) > 0.2f ? Vector3.Normalize(ahead) : direction);
+    }
+
+    // The target that will have `point` in one of its bodies, or no more than `within` metres outside, when it has moved on `steps` ticks.
+    private ITarget? MetAt(List<ITarget> targets, Vector3 point, float steps, float within)
+    {
+        foreach (var target in targets)
+        {
+            if (!target.IsHittable || target.Deflects)
+            {
+                continue;
+            }
+
+            var place = point - (MovedInThisTick(target) * (steps - 1f));
+            foreach (var body in target.ShotBodies)
+            {
+                if (body.Contains(place, within))
+                {
+                    return target;
+                }
+            }
+        }
+
+        return null;
     }
 
     // How far `target` has moved since the last tick these trails saw; nothing for one they see for the first time.
@@ -347,7 +468,10 @@ public sealed class FlightTrails(TrailLook look, Func<GameEvent, TrailTurn?> tur
         foreach (var way in _ended)
         {
             way.RunOut();
+            way.EndedAs = _shown ? null : way.EndedAs;
         }
+
+        _shown = false;
 
         _ended.RemoveAll(way => way.PreviousLead - Look.Behind - Look.Length >= way.Length);
 
@@ -382,6 +506,7 @@ public sealed class FlightTrails(TrailLook look, Func<GameEvent, TrailTurn?> tur
         {
             var way = _flying[id];
             way.Fly(Turns(id), null, null);
+            way.EndedAs = id;
             _flying.Remove(id);
             _ended.Add(way);
         }
@@ -418,7 +543,7 @@ public sealed class FlightTrails(TrailLook look, Func<GameEvent, TrailTurn?> tur
         return pieces;
     }
 
-    private IEnumerable<Vector3> Turns(int id) => _turns.Where(turn => turn.Id == id).Select(turn => turn.Point);
+    private IEnumerable<TrailTurn> Turns(int id) => _turns.Where(turn => turn.Id == id);
 
     // The way of one thing as it really flew, and how far along it the thing is (Lead) and was a tick ago (PreviousLead).
     private sealed class Way(TrailLook look, Vector3 start)
@@ -435,6 +560,11 @@ public sealed class FlightTrails(TrailLook look, Func<GameEvent, TrailTurn?> tur
         private Vector3 _thrown;
         private float _pace;
 
+        // How it leaves its line for its seat in a figure (issue #1875): metres along the way and how far beside it there,
+        // straight in between, nothing before the first corner. Empty for most.
+        private readonly List<(float At, Vector3 Beside)> _bend = [];
+        private readonly List<float> _bends = [];
+
         public IReadOnlyList<Vector3> Points => _points;
 
         /// <summary>Where the thing really was at the end of the last tick.</summary>
@@ -446,22 +576,52 @@ public sealed class FlightTrails(TrailLook look, Func<GameEvent, TrailTurn?> tur
 
         public float PreviousLead { get; private set; }
 
+        /// <summary>How far beside the point where it will hit in the rules this way is to end, as last foreseen (issue #1875).</summary>
+        public Vector3 Aside { get; set; }
+
+        /// <summary>The number of the thing whose way ended since the last picture; null for a way in flight or one that ended earlier.</summary>
+        public int? EndedAs { get; set; }
+
+        /// <summary>
+        /// Where the last straight stretch of this way began, in metres along it: with the last tick, or where it glanced off in that.
+        /// With the tick before, if somebody walked into the thing and it flew nothing in the last one.
+        /// </summary>
+        public float StretchStart { get; private set; }
+
+        /// <summary>The point of the way where its last stretch began.</summary>
+        public Vector3 Before => _points.Count > 1 ? _points[^2] : Last;
+
+        /// <summary>
+        /// Where the thing ended on its line, flying along <paramref name="direction"/>: one that only grazed somebody was put on their
+        /// body (issue #1028), which is beside it.
+        /// </summary>
+        public Vector3 EndOnLine(Vector3 direction) => Before + (direction * Vector3.Dot(Last - Before, direction));
+
         public float LeadAt(float alpha) => PreviousLead + ((Lead - PreviousLead) * Math.Clamp(alpha, 0f, 1f));
 
-        /// <summary>Where along the way the run out of the hand has a corner or ends - in rising order.</summary>
-        public IReadOnlyList<float> Bends => [.. _run.Select(corner => corner.At)];
+        /// <summary>Where along the way the run out of the hand or the bend into a figure has a corner or ends - in rising order.</summary>
+        public IReadOnlyList<float> Bends => _bends;
 
         // One tick of flight: over `turns` to `position`, or - without one - to the end of the way. Afterwards the run
         // out of the hand ends where this tick says it must: in a point an event named, or where `freeAhead` now
         // foresees the first hit.
-        public void Fly(IEnumerable<Vector3> turns, Vector3? position, Func<Vector3, Vector3, float, float?>? freeAhead)
+        public void Fly(IEnumerable<TrailTurn> turns, Vector3? position, Func<Vector3, Vector3, float, float?>? freeAhead)
         {
             PreviousLead = Lead;
             var turned = false;
             foreach (var turn in turns)
             {
-                Add(turn);
+                var before = Length;
+                Add(turn.Point);
                 turned = true;
+
+                // In stone on its line. In a figure where it was drawn towards: EndAt says where it sits there, but nobody asks
+                // for the seat of a knife whose hit was deadly.
+                if (Length > before)
+                {
+                    BendTo(Length, turn.IntoFigure is { } into && Aside != Vector3.Zero ? EndOnLine(into) + Aside - Last : Vector3.Zero);
+                }
+
                 if (IsOnRun(Length) && Length - PreviousLead > FlightTrail.Shortest)
                 {
                     RunInto(PreviousLead, Length);
@@ -500,7 +660,33 @@ public sealed class FlightTrails(TrailLook look, Func<GameEvent, TrailTurn?> tur
         public void Stand() => PreviousLead = Lead;
 
         /// <summary>How far beside its way the thing is drawn when it has come <paramref name="lead"/> metres along it.</summary>
-        public Vector3 BesideAt(float lead) => _hand * ShareAt(lead);
+        public Vector3 BesideAt(float lead) => (_hand * ShareAt(lead)) + BentAt(lead);
+
+        /// <summary>
+        /// From where the thing was drawn when its last stretch began its way bends, to be <paramref name="aside"/> beside it at
+        /// <paramref name="end"/> metres: what is drawn of this tick bends, nothing jumps.
+        /// </summary>
+        public void BendTo(float end, Vector3 aside)
+        {
+            if (end - StretchStart <= FlightTrail.Shortest || (_bend.Count == 0 && aside == Vector3.Zero))
+            {
+                return;
+            }
+
+            var beside = BentAt(StretchStart);
+            if (aside == Vector3.Zero && beside == Vector3.Zero && _bend[^1].Beside == Vector3.Zero)
+            {
+                return;   // back on its line already; the corners behind it are still those of its trail
+            }
+
+            while (_bend.Count > 0 && _bend[^1].At >= StretchStart)
+            {
+                _bend.RemoveAt(_bend.Count - 1);   // they lie in order; a predicate would be new memory in every picture
+            }
+            _bend.Add((StretchStart, beside));
+            _bend.Add((end, aside));
+            FindBends();
+        }
 
         /// <summary>
         /// The direction the thing is drawn along at <paramref name="lead"/> metres, where its way has the direction
@@ -509,16 +695,27 @@ public sealed class FlightTrails(TrailLook look, Func<GameEvent, TrailTurn?> tur
         /// </summary>
         public Vector3 Drawn(Vector3 ofWay, float lead)
         {
+            var drawn = ofWay;
             for (var i = 1; i < _run.Count; i++)
             {
                 if (lead <= _run[i].At)
                 {
                     var perMetre = (_run[i - 1].Share - _run[i].Share) / (_run[i].At - _run[i - 1].At);
-                    return Vector3.Normalize(ofWay - (_hand * perMetre));
+                    drawn -= _hand * perMetre;
+                    break;
                 }
             }
 
-            return ofWay;
+            for (var i = 1; i < _bend.Count; i++)
+            {
+                if (lead <= _bend[i].At)
+                {
+                    drawn += lead > _bend[i - 1].At ? (_bend[i].Beside - _bend[i - 1].Beside) / (_bend[i].At - _bend[i - 1].At) : Vector3.Zero;
+                    break;
+                }
+            }
+
+            return drawn == ofWay ? ofWay : Vector3.Normalize(drawn);
         }
 
         /// <summary>The share of the offset at the hand that is left at <paramref name="lead"/> metres: 1 at 0, 0 behind the run.</summary>
@@ -537,6 +734,38 @@ public sealed class FlightTrails(TrailLook look, Func<GameEvent, TrailTurn?> tur
             return 0f;
         }
 
+        // How far beside its line the thing is for its seat in a figure, `lead` metres along the way.
+        private Vector3 BentAt(float lead)
+        {
+            for (var i = 0; i < _bend.Count; i++)
+            {
+                if (lead <= _bend[i].At)
+                {
+                    return i == 0
+                        ? Vector3.Zero
+                        : Vector3.Lerp(_bend[i - 1].Beside, _bend[i].Beside, (lead - _bend[i - 1].At) / (_bend[i].At - _bend[i - 1].At));
+                }
+            }
+
+            return _bend.Count > 0 ? _bend[^1].Beside : Vector3.Zero;
+        }
+
+        private void FindBends()
+        {
+            _bends.Clear();
+            foreach (var (at, _) in _run)
+            {
+                _bends.Add(at);
+            }
+
+            foreach (var (at, _) in _bend)
+            {
+                _bends.Add(at);
+            }
+
+            _bends.Sort();
+        }
+
         // Whether a thing `lead` metres along the way is still drawn beside it.
         private bool IsOnRun(float lead) => _run.Count > 0 && lead < _run[^1].At;
 
@@ -547,6 +776,7 @@ public sealed class FlightTrails(TrailLook look, Func<GameEvent, TrailTurn?> tur
             _run.RemoveAll(corner => corner.At >= from);
             _run.Add((from, share));
             _run.Add((to, 0f));
+            FindBends();
         }
 
         // What `freeAhead` foresees now, from where the thing is: if the first hit is not where the run ends, the run
@@ -595,10 +825,12 @@ public sealed class FlightTrails(TrailLook look, Func<GameEvent, TrailTurn?> tur
                 {
                     _run.Add((0f, 1f));
                     _run.Add((look.Converge, 0f));
+                    FindBends();
                 }
             }
 
             _points.Add(point);
+            StretchStart = Length;
             Length += stretch;
         }
     }
