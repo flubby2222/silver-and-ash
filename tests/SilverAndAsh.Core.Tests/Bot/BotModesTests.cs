@@ -13,7 +13,12 @@ public class BotModesTests
     public void FightIsNotPartOfAll() =>
         Assert.False(Table().Single(m => m.Name == "fight").InAll);
 
+    // Issue #1877: "gorm" is a measurement of hundreds of boss fights, not a check.
+    [Fact]
+    public void GormIsNotPartOfAll() =>
+        Assert.False(Table().Single(m => m.Name == "gorm").InAll);
+
     [Fact]
     public void EveryOtherModeIsPartOfAll() =>
-        Assert.All(Table().Where(m => m.Name != "fight"), m => Assert.True(m.InAll, m.Name));
+        Assert.All(Table().Where(m => m.Name is not ("fight" or "gorm")), m => Assert.True(m.InAll, m.Name));
 }
