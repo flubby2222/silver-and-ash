@@ -413,14 +413,14 @@ Der Modus `stuck` (Issue #591, geschärft in #670) sucht Gegner, die einen Spiel
 **Längster Stillstand** (#699): Am Ende steht je Gegnerart, wie viele beobachtet wurden und wie lange der längste Stillstand ohne Angriff unter der Schwelle war – mit Gegner und Nummer, Seed und Ort (Raum, an der Tür, in der Mitte oder in der Mitte in Bewegung), der Schwelle und wie viele Ticks bis zu ihr fehlten. Liegt eine Gegnerart knapp darunter, lässt sich der Fall so ohne Suchen mit genau diesem Seed nachspielen:
 
 ```
-stuck: ghoul: 2653 watched, longest still without an attack 185 ticks (ghoul 39, seed 6, room 15 in the middle), hangs from 192 ticks (7 short)
+stuck: ghoul: 4703 watched, longest still without an attack 183 ticks, 140 of them pressed against another enemy (ghoul 27, seed 19, room 9 in the middle, moving), hangs from 192 ticks (9 short)
 ```
 
 Hat der Gegner in diesem Stillstand gedrückt hinter einem anderen gewartet, steht hinter der Zahl, wie viele der Ticks das waren (#708): `185 ticks, 120 of them pressed against another enemy`.
 
 Gleich lange Stillstände nennen den ersten, also den kleinsten Seed des Laufs. Gedrückte Ticks zählen in die Länge eines Stillstands mit und werden getrennt ausgewiesen; nur **solange** ein Ghul im obigen Sinn hinter einem Gegner wartet oder ein Gegner auf seinen Angriffszug wartet (#1889), wird sein Stillstand nicht als längster festgehalten. Ein Ghul, der sich erst kurz vor dem Ende seines Stillstands vom Nachbarn löst, steht also mit der ganzen Länge da. So einer war beim Stand von #699 der Ghul von Seed 11: Mit der Schwelle auf 182, 144 oder 96 Ticks herabgesetzt stand er beim Erreichen gedrückt und wurde kein Befund (#699). Ausgewertet wird in `LongestStillSpells` (`src/SilverAndAsh.Core/Diagnostics/`), getestet in `LongestStillSpellsTests`. Den längsten Stillstand, den das Warten auf den Angriffszug entschuldigt hat, nennt eine eigene Zeile: „longest spell that was no finding because it waited for its turn“.
 
-**Die Ghul-Schwelle ist knapp:** In den Seeds 1..40 liegt der längste Stillstand eines Ghuls unter der Schwelle bei 185 Ticks, 7 unter den 192. Eine Änderung an Ghul oder Level kann daraus einen Befund machen; dann zuerst den genannten Seed nachspielen und den Ort ansehen, nicht `Margin` erhöhen.
+**Die Ghul-Schwelle ist knapp:** In den Seeds 1..40 liegt der längste Stillstand eines Ghuls unter der Schwelle bei 183 Ticks, 9 unter den 192 (02.01.2027; Warten auf den Angriffszug nicht mitgezählt, dort sind es bis zu 240 Ticks, 45 Stillstände über der Schwelle). Eine Änderung an Ghul oder Level kann daraus einen Befund machen; dann zuerst den genannten Seed nachspielen und den Ort ansehen, nicht `Margin` erhöhen.
 
 **Dauer:** etwa 25 Sekunden je Seed (40 Seeds etwa 15 min; mit zwei Läufen über je 20 Seeds nebeneinander etwa 8 min).
 
@@ -432,10 +432,10 @@ Gegenproben (Issue #591; nach jeder neu bauen):
 | Fledermaus kreist, spuckt und stößt nicht (`Bat.cs`, Zustand `Circling`) | `stuck --seeds 1..3` | gefangen |
 | Gorm greift nie an (`Gorm.cs`: `ChooseAttack(…) ?? ChaseThrow(…)` → `null`) | `stuck --seeds 1` | gefangen |
 | Bot beobachtet nie einen jagenden Gegner (`HangingEnemies.cs`, `Observe`: `var hunting = …` → `false`) | `stuck --seeds 1` | gefangen (Untergrenzen: kein Ghul, kein Gorm, keine Fledermaus) |
-| Schwelle herabgesetzt (`HangingEnemies.cs`: `Margin` 2 → 0,3, beim Ghul 29 statt 192 Ticks, bei Gorm 144 statt 960; #699) | `stuck --seeds 11` | gefangen (80 Befunde, jeder mit „seed 11“) |
+| Schwelle herabgesetzt (`HangingEnemies.cs`: `Margin` 2 → 0,3, beim Ghul 29 statt 192 Ticks, bei Gorm 144 statt 960; #699) | `stuck --seeds 11` | gefangen (54 Befunde am 02.01.2027, jeder mit „seed 11“) |
 | Bewegter Spieler steht still (`Moving` gibt immer `PlayerInput.None` zurück; #670) | `stuck --seeds 1` | gefangen (nie gesprungen, nie ausgewichen) |
 | Bewegter Spieler läuft nicht, springt und weicht aber aus (`Moving`: `Move = move` → `Move = default`; #670) | `stuck --seeds 1` | gefangen (nie weggekommen) |
-| Gruftwächter zählen nicht als Gegner (`Everyone` ohne `world.CryptWardens`; #670) | `stuck --seeds 1` | gefangen: Ghul 37 in Raum 11 gilt wieder als hängend (siehe unten) |
+| Gruftwächter zählen nicht als Gegner (`Everyone` ohne `world.CryptWardens`; #670) | `stuck --seeds 1` | **nicht mehr gefangen** (02.01.2027, Seeds 1..12 ohne Befund): Das Spiel hat sich seit #670 geändert, auch ohne die Warte-Regel aus #1889 meldet Seed 1 den Ghul 37 nicht mehr. Die Regel hält der Test `AGhoulBehindACryptWardenThatStrikes_Queues` |
 | Ghul bekommt seinen Zug und schlägt nie (`Ghoul.cs`: `_turns?.TryTake(…) == false` → `_turns?.TryTake(…) is { }`; #1889) | `stuck --seeds 1` | gefangen |
 | Reihenfolge der Züge verdreht, einige werden übergangen (`AttackTurns.cs`, `SomebodyIsFirst`: `… < 0` → `… > 0`; #1889) | `stuck --seeds 1` | gefangen |
 
