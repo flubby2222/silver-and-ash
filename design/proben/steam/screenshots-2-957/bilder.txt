@@ -1,0 +1,11 @@
+# Steam-Screenshots, Runde 2 (Issue #957): je Zeile name=szene; Aufruf in bildplan.md
+01-klinge-pistole=steam-combo-4
+02-gorm=steam-gorm-2
+03-gruftwaechter=steam-warden-0
+04-truhe=steam-chest-1
+05-donnerbuechse=steam-blast-5
+06-stufenaufstieg=steam-levelup-1
+07-brunnen=steam-well-2
+08-inventar=steam-inventory-0
+09-teleporter=steam-teleporter-0
+10-armbrust-skelett=steam-crossbow-4
