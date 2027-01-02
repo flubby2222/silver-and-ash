@@ -90,4 +90,15 @@ internal static class SharedRuns
         ArgumentNullException.ThrowIfNull(environment);
         return !string.IsNullOrEmpty(environment(SequentialVariable));
     }
+
+    /// <summary>
+    /// The same run twice, under the keys 0 and 1 - for a test that checks that a run repeats exactly. The two really are
+    /// two runs of <paramref name="run"/>, side by side (one after the other under Stryker), so the test takes about as
+    /// long as one of them. <paramref name="run"/> must share nothing that changes between the two.
+    /// </summary>
+    public static SharedRuns<int, TResult> Twice<TResult>(Func<TResult> run)
+    {
+        ArgumentNullException.ThrowIfNull(run);
+        return new SharedRuns<int, TResult>([0, 1], _ => run());
+    }
 }

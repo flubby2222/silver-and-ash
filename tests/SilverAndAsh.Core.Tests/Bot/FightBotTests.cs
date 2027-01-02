@@ -162,9 +162,28 @@ public class FightBotTests
         var frail = Balance with { Player = Balance.Player with { MaxHealth = 50 } };
         var mode = new FightMode { Balance = frail, Reactions = [0.5f] };
 
-        var first = mode.Fight(zero, 2, WeaponKind.Pistol, new Report());
+        // The run and its repetition side by side (issue #1161): each builds its own world.
+        var runs = SharedRuns.Twice(() => mode.Fight(zero, 2, WeaponKind.Pistol, new Report()));
+        var first = runs.Get(0);
 
-        Assert.Equal(first, mode.Fight(zero, 2, WeaponKind.Pistol, new Report()));
+        Assert.Equal(first, runs.Get(1));
+        Assert.Equal(FightEnd.Died, first.End);
+    }
+
+    // Side by side, the second run has started before the first one ends, so it cannot see what the first leaves on the
+    // mode at its end (review of PR 1898). The command line plays one seed after the other on one mode: this one does the
+    // same, with a single point of health so that both runs are short.
+    [Fact]
+    public void ARunAfterAnother_OnTheSameMode_RepeatsExactly()
+    {
+        var zero = new LevelZero(RoomTemplateParser.LoadAll(RepositoryFiles.Find("assets/rooms")));
+        var dying = Balance with { Player = Balance.Player with { MaxHealth = 1 } };
+        var mode = new FightMode { Balance = dying, Reactions = [0.5f] };
+
+        var first = mode.Fight(zero, 2, WeaponKind.Pistol, new Report());
+        var second = mode.Fight(zero, 2, WeaponKind.Pistol, new Report());
+
+        Assert.Equal(first, second);
         Assert.Equal(FightEnd.Died, first.End);
     }
 
@@ -178,9 +197,10 @@ public class FightBotTests
         var sturdy = Balance with { Player = Balance.Player with { MaxHealth = 1_000_000 }, Gorm = Balance.Gorm with { MaxHealth = 1200 } };
         var mode = new FightMode { Balance = sturdy, Reactions = [0.5f] };
 
-        var first = mode.Fight(zero, 2, WeaponKind.Pistol, new Report());
+        var runs = SharedRuns.Twice(() => mode.Fight(zero, 2, WeaponKind.Pistol, new Report()));
+        var first = runs.Get(0);
 
-        Assert.Equal(first, mode.Fight(zero, 2, WeaponKind.Pistol, new Report()));
+        Assert.Equal(first, runs.Get(1));
         Assert.Equal(FightEnd.Won, first.End);
         Assert.True(first.DamageTaken > 0);
     }
