@@ -73,6 +73,15 @@ Nachgebessert sind Holz, Eisen und der obere Anschluss der Treppen. Dafür haben
 - **Eisen:** Reihe *Gitter Eisen* (K2 des Fallgitters). Die Reihe *Eisen* wirkt neben dem rosigen Stein auch mit dunklem Kern und hellen Kanten blau. Vorderseiten dunkel, Ober- und Schmalseiten eine Stufe heller, Stäbe rund ein Drittel stärker (6,25 cm, Hauptstäbe knapp 8 cm). Vor dunklem und hellem Grund: `eisen_vor_grund.png` (Arbeits-Branch).
 - **Treppe:** bündig an der Seitenwand, x 4 bis 6 m, also genau auf einem Feld des 2-m-Rasters. Sie ist um die Wandsäulen herumgebaut; Geländer nur zum Raum hin.
 
+## Korrekturen vor dem Einbau (#1454)
+
+- **Treppen ohne deckungsgleiche Streifen.** Der Steinkern steckte 1/32 m in den Wangen; an der untersten Setzstufe, an der Rückseite und oben lagen zwei Flächen in einer Ebene (0,20 m²). Er stößt jetzt bündig an. An der Holztreppe tat das nur die oberste Bohle, sie ist dort 1/32 m je Seite schmaler (unter der Wangenkante nicht zu sehen). Maße, Umriss, Dreiecke (132 und 256) und Farben bleiben.
+- **Was sich sonst ändert:** An der Rückseite der Steintreppe fällt die innere Lichtkante der Wange weg (`kit.Stueck.anschlag`), die Maserung der obersten Holzbohle liegt bis zu 2 Texel anders, und die hintere Unterkante des Steinkerns steckt unsichtbar im Boden (sonst teilte er vier Kanten mit den Wangen).
+- **Prüfskript:** `FLIMMERN` gilt auch innerhalb eines Teils (`einzeln+<Modell>` prüft eines allein), und `VORSTAND` in `szenen.py` verlangt, dass die Säule am Treppenkopf vor die Plattenkante tritt.
+- **Holz und Eisen:** Die Töne, die in der Hauptpalette fehlen, stehen mit Namen in `palette.json` hier im Ordner; `bauteil_kit.py` liest sie dort. Die Modelle sind dabei bytegleich geblieben. Ob sie in die Hauptpalette kommen, ist beim Einbau zu entscheiden.
+- **Noch offen, in keiner der 15 Aufstellungen zu sehen:** Dieselbe Regel findet im Einzellauf Stirnflächen in einer Ebene an `empore_holz_staender`, `empore_stein_kragstein` und den drei `gelaender_stein_*`. Sie liegen dort an Modulenden oder in der Wand.
+- **Vorschlag ohne Urteil:** Steinpfosten 34 statt 37,5 cm (`pfosten_stein(halb=0.171875)`). 31 cm geht nicht, dann flimmern seine Seiten mit Sohlbank und Handlauf.
+
 ## Gewählte Lösungen für offene Punkte
 
 - **Statik:** Kappe liegt auf Rippe und Gurt, beide stehen auf dem Kapitell, das Kapitell auf dem Schaft, der Schaft auf dem Boden. In der Halle sitzt zwischen unterer und oberer Säule eine Trommel in Höhe der Empore, damit die Last durchläuft.

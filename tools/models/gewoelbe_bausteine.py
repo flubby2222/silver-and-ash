@@ -422,22 +422,27 @@ def _stufe(i):
 
 
 def treppe_stein():
-    """Massive Steintreppe mit Wangen; sie steht auf ganzer Laenge auf dem Boden."""
+    """Massive Steintreppe mit Wangen; sie steht auf ganzer Laenge auf dem Boden.
+    Der Stufenkoerper liegt buendig zwischen den Wangen. Steckte er in ihnen, laegen an der untersten Setzstufe, an der
+    Rueckseite und auf der obersten Stufe zwei Flaechen in einer Ebene (Flimmern, Issue #1454)."""
     st = Stueck("treppe_stein")
-    st.koerper()
-    b = 0.75 + EIN
-    P = [(-1.75, 0), (2.0, 0)]
+    kern = st.koerper()
+    b = 0.75
+    st.anschlag = [(kern, ((0, -b),)), (kern, ((0, b),))]
+    # Die hintere Unterkante steckt im Boden: Sonst teilt der Kern zwei Kanten je Seite mit der Wange (check_closed)
+    P = [(-1.75, -EIN), (2.0, 0)]
     for i in range(STUFEN):
         z, y = _stufe(i)
         P += [(z, y), (z - AUFTRITT, y)]
     for i in range(len(P)):
         (z0, y0), (z1, y1) = P[i], P[(i + 1) % len(P)]
-        art, insel = ("verdeckt", None) if y0 == y1 == 0 else (("quader", "ruecken") if z0 == z1 == -1.75 else
+        art, insel = ("verdeckt", None) if i == 0 else (("quader", "ruecken") if z0 == z1 == -1.75 else
                      (("tritt", "auftritt") if y0 == y1 else ("glatt", "setzstufe")))
         q = [(-b, y0, z0), (b, y0, z0), (b, y1, z1), (-b, y1, z1)]
-        k = i // 2 % 2                                                         # Stossfugen von Stufe zu Stufe versetzt
+        u = i // 2 % 2 * 0.4375 + EIN                                          # Stossfugen von Stufe zu Stufe versetzt
+        k = i // 2 % 2
         w = math.dist((z0, y0), (z1, y1))
-        st.f(q, art, uv=[(k * 0.4375, 0), (k * 0.4375 + 2 * b, 0), (k * 0.4375 + 2 * b, w), (k * 0.4375, w)],
+        st.f(q, art, uv=[(u, 0), (u + 2 * b, 0), (u + 2 * b, w), (u, w)],
              insel=(insel, k) if insel in ("auftritt", "setzstufe") else insel)
     for x in (-b, b):
         st.f([(x, y, z) for z, y in P], "verdeckt")
@@ -445,7 +450,8 @@ def treppe_stein():
     W = [(-1.75, 0), (2.0, 0), (2.0, 0.375), (WANGE_OBEN, 3.0), (-1.75, 3.0)]
     arten = ["verdeckt", "quader", "platte", "platte", "quader"]
     for s in (-1, 1):
-        st.koerper()
+        # Hinten bilden Kern und Wange eine glatte Wand: keine Lichtkante mitten darin
+        st.anschlag.append((st.koerper(), ((0, s * 0.75), (2, -1.75))))
         for i in range(5):
             (z0, y0), (z1, y1) = W[i], W[(i + 1) % 5]
             st.f([(s * 0.75, y0, z0), (s * 1.0, y0, z0), (s * 1.0, y1, z1), (s * 0.75, y1, z1)], arten[i],
@@ -476,8 +482,14 @@ def treppe_holz():
                   oben="verdeckt", unten="verdeckt")
     for i in range(1, STUFEN):
         z, y = _stufe(i)
-        st.quader((-0.8125 - EIN, y - S, z - (AUFTRITT - SPALT if i < STUFEN - 1 else AUFTRITT)), (0.8125 + EIN, y, z), "stufe", faser=(1, 0, 0),
-                  insel=("stufe", i % 4) if i < STUFEN - 1 else "stufe_oben")
+        oben = i == STUFEN - 1
+        # Die Bohlen greifen in die Wangen. Nur die oberste liegt mit ihnen auf einer Hoehe: Sie stoesst buendig an, sonst
+        # laegen dort zwei Flaechen in einer Ebene (Flimmern, Issue #1454).
+        b = 0.8125 if oben else 0.8125 + EIN
+        st.quader((-b, y - S, z - (AUFTRITT if oben else AUFTRITT - SPALT)), (b, y, z), "stufe", faser=(1, 0, 0),
+                  insel="stufe_oben" if oben else ("stufe", i % 4))
+        if oben:
+            st.anschlag = [(st.k, ((0, -b),)), (st.k, ((0, b),))]
     return st
 
 
@@ -624,11 +636,14 @@ SCHUERZE = 0.21875                           # Pfosten der Steintreppe reichen s
 AUF_ANTRITT, AUF_BODEN = 0.3125, 0.5625
 
 
-def pfosten_stein(tief=EIN, name="endpfosten_stein", hub=0.0):
-    """hub: so hoch liegt der Nullpunkt des Gelaenders ueber dem Ursprung; der Fuss reicht immer `tief` unter den Ursprung."""
+def pfosten_stein(tief=EIN, name="endpfosten_stein", hub=0.0, halb=0.1875):
+    """hub: so hoch liegt der Nullpunkt des Gelaenders ueber dem Ursprung; der Fuss reicht immer `tief` unter den Ursprung.
+    halb: halbe Breite des Schafts, die Kappe steht 1/32 darueber hinaus. 0,1875 steht je Seite 6 cm ueber die 25 cm breite
+    Mauerwange und 3 cm ueber Sohlbank und Handlauf; 0,171875 (34 cm) ist der Vorschlag aus #1454, noch ohne Urteil.
+    Nicht 0,125 und nicht 0,15625: dann laegen Seiten des Pfostens mit Wange, Sohlbank oder Handlauf in einer Ebene."""
     st = Stueck(name)
     st.ringe([[(a * r, y + (hub if y > 0 else 0), b * r) for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1))] for y, r in
-              ((-tief, 0.1875), (1.0, 0.1875), (1.0, 0.21875), (1.0625, 0.21875), (1.25, 0.03125))], "glatt", teile=4, umfang=2, insel="pfosten",
+              ((-tief, halb), (1.0, halb), (1.0, halb + 0.03125), (1.0625, halb + 0.03125), (1.25, 0.03125))], "glatt", teile=4, umfang=2, insel="pfosten",
              deckel=("verdeckt", "glatt"))
     return st
 

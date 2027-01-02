@@ -43,23 +43,32 @@ def reihen():
 
 
 REIHEN = reihen()
-# Reihen, die im Spiel schon angenommen sind, aber nicht in der Hauptpalette stehen (EnvironmentPaletteTests): Holz der
-# Tuerfluegel (Farbregel 7) samt seinen Zwischentoenen, aus denen die Maserung entsteht, und das neutrale Eisen K2 des
-# Fallgitters. Im Raum verglichen (#1401): Reihe Holz wird im Laternenlicht rot, Altholz oliv, Reihe Eisen neben dem Stein blau.
-# Das Holz der Tuer liegt hier zwei bis drei Werte tiefer im Gruen (Runde 3): grosse Holzflaechen wirkten neben dem rosigen
-# Stein sonst gelblich. Weiter ins Rote (72, 46, 32) war zu viel.
-REIHEN["Tür Holz"] = [(16, 12, 16), (37, 29, 32), (66, 52, 45), (84, 67, 58), (93, 74, 64), (101, 81, 69), (110, 89, 76)]
-# Drei Farbfassungen fuer Schmiedeeisen, je sechs Stufen und zwei Roststufen (Schalter: EISEN[0]). Verglichen in #1401, Runde 3;
-# das neutrale Gitter Eisen (Fallgitter K2) aus Runde 2 wirkte neben dem rosigen Stein gruenlich.
+# Holz und Eisen der Bauteile haben in der Hauptpalette keine Reihe. Ihre abgenommenen Toene stehen als eigene Reihen im
+# Probestueck (PALETTE_BAUTEILE, Issue #1454), wie die Prop-Palette:
+#   Bauteil Holz    das Holz der Tuerfluegel (Farbregel 7), zwei bis drei Werte tiefer im Gruen (Runde 3: grosse Holzflaechen
+#                   wirkten neben dem rosigen Stein sonst gelblich; weiter ins Rote, (72, 46, 32), war zu viel). Reihe Holz
+#                   wird im Laternenlicht rot, Altholz oliv.
+#   Bauteil Eisen   sechs Zwischentoene genau zwischen "stein" und "rusteisen" (EISEN "mitte", Empfehlung): neutral bis leicht warm
+# Zwei weitere Fassungen fuer Schmiedeeisen bleiben als Schalter (EISEN[0]), verglichen in #1401, Runde 3; das neutrale Gitter
+# Eisen (Fallgitter K2) aus Runde 2 wirkte neben dem rosigen Stein gruenlich.
 #   stein      dunkle Stufen der Hauptreihe Stein: ganz in der Palette, sieht aber aus wie duenner Stein
 #   rusteisen  Reihe Rusteisen der Prop-Palette (#1399): neben dem Stein gelblich
-#   mitte      sechs Zwischentoene genau zwischen den beiden: neutral bis leicht warm (Empfehlung, Abweichung von der Palette)
-ROST = [(49, 32, 26), (72, 46, 32)]
+PALETTE_BAUTEILE = os.path.join(ROOT, "design", "proben", "grafik", "gewoelbe-paket3-1401", "palette.json")
+
+
+def bauteil_reihen():
+    with open(PALETTE_BAUTEILE, encoding="utf-8") as f:
+        return {r["name"]: [tuple(c) for c in r["farben"]] for r in json.load(f)["akzent"]}
+
+
+BAUTEIL = bauteil_reihen()
+REIHEN["Bauteil Holz"] = BAUTEIL["Bauteil Holz"]
+ROST = BAUTEIL["Bauteil Rost"]
 _STEIN = [(16, 11, 20), (38, 34, 40), (52, 46, 54), (71, 61, 66), (95, 81, 88), (123, 105, 113)]
 _RUSTEISEN = [(20, 19, 22), (34, 32, 35), (50, 47, 49), (69, 64, 63), (92, 85, 80), (119, 111, 102)]
 REIHEN["Eisen stein"] = _STEIN + ROST
 REIHEN["Eisen rusteisen"] = _RUSTEISEN + ROST
-REIHEN["Eisen mitte"] = [tuple((x + y) // 2 for x, y in zip(p, q)) for p, q in zip(_STEIN, _RUSTEISEN)] + ROST
+REIHEN["Eisen mitte"] = BAUTEIL["Bauteil Eisen"] + ROST
 EISEN = ["mitte"]
 
 
@@ -271,14 +280,14 @@ ARTEN = {
     "boden": ("Stein", 1, 14, 4.0, 2, m_boden),
     # Holz. Letzter Wert: so tief dunkelt der Schatten hoechstens; nur gemalte Fugen, Risse und Naegel sind dunkler. Sonst
     # verschwinden Balkenunterseiten und Wangen im Raumlicht (Urteil zu Runde 2).
-    "holz": ("Tür Holz", 0, 6, 1.4, 1, lambda U, V, P, N, d: maser(U, V, d, 4, samen=71), 2),
-    "wange": ("Tür Holz", 0, 6, 1.6, 1, lambda U, V, P, N, d: maser(U, V, d, 4, samen=171, dichte=1.1), 2),
-    "stufe": ("Tür Holz", 0, 6, 1.6, 1, lambda U, V, P, N, d: maser(U, V, d, 4, samen=271, dichte=0.8) + laufspur(P, d, 0.32) * (N[..., 1] > 0.6), 2),
+    "holz": ("Bauteil Holz", 0, 6, 1.4, 1, lambda U, V, P, N, d: maser(U, V, d, 4, samen=71), 2),
+    "wange": ("Bauteil Holz", 0, 6, 1.6, 1, lambda U, V, P, N, d: maser(U, V, d, 4, samen=171, dichte=1.1), 2),
+    "stufe": ("Bauteil Holz", 0, 6, 1.6, 1, lambda U, V, P, N, d: maser(U, V, d, 4, samen=271, dichte=0.8) + laufspur(P, d, 0.32) * (N[..., 1] > 0.6), 2),
     # Belag ohne Lichtkante: sie wuerde an jeder Modulfuge eine helle Linie quer durch den Boden ziehen
-    "diele": ("Tür Holz", 0, 6, 1.3, 0, lambda U, V, P, N, d: maser(U, V, d, 4, breite=0.25, laenge=2.0, samen=81, naegel=0.5, runden=2), 2),
-    "diele_u": ("Tür Holz", 0, 6, 1.6, 0, lambda U, V, P, N, d: maser(U, V, d, 4, breite=0.25, laenge=2.0, samen=91, dichte=0.8), 2),
-    "fuge": ("Tür Holz", 0, 2, 0.6, 0, lambda U, V, P, N, d: 0 * U + 1),
-    "hirn": ("Tür Holz", 0, 6, 1.3, 1, lambda U, V, P, N, d: stirnholz(U, V, d, 3), 2),
+    "diele": ("Bauteil Holz", 0, 6, 1.3, 0, lambda U, V, P, N, d: maser(U, V, d, 4, breite=0.25, laenge=2.0, samen=81, naegel=0.5, runden=2), 2),
+    "diele_u": ("Bauteil Holz", 0, 6, 1.6, 0, lambda U, V, P, N, d: maser(U, V, d, 4, breite=0.25, laenge=2.0, samen=91, dichte=0.8), 2),
+    "fuge": ("Bauteil Holz", 0, 2, 0.6, 0, lambda U, V, P, N, d: 0 * U + 1),
+    "hirn": ("Bauteil Holz", 0, 6, 1.3, 1, lambda U, V, P, N, d: stirnholz(U, V, d, 3), 2),
     "eisen": ("Eisen", 1, 5, 1.4, 1, lambda U, V, P, N, d: eisen(U, V, N, d)),
     "eisenstab": ("Eisen", 1, 5, 1.4, 0, lambda U, V, P, N, d: eisen(U, V, N, d, True)),
     "eisenfuss": ("Eisen", 2, 5, 1.0, 1, lambda U, V, P, N, d: eisen(U, V, N, d)),   # grosse Flaeche nah am Auge: weder schwarz noch Rostflecken
@@ -299,6 +308,7 @@ class Stueck:
         self.flaechen = []           # dict: p, uv, insel, art, k (Koerper), dichte
         self.k = -1
         self.naht = []               # (Achse, Wert): hier stoesst das naechste gleiche Teil an, also keine Lichtkante
+        self.anschlag = []           # (Koerper, ((Achse, Wert), ...)): Kante, an der ein anderer Koerper buendig anschliesst, ebenso
 
     def koerper(self):
         """Ab hier gehoeren die Flaechen zu einem neuen, fuer sich geschlossenen Koerper."""
@@ -589,7 +599,8 @@ def backen(st, umfeld=(), boden=False, schattierung=True, dichte=DICHTE, schmutz
             F["art"][F["best"] > vorher] = f["art"]
             for e in face.edges:
                 if len(e.link_faces) == 2 and e.is_convex and e.calc_face_angle(0) > math.radians(40) and not any(
-                        abs(w.co[i] - x) < 1e-3 and abs(q.co[i] - x) < 1e-3 for i, x in st.naht for w, q in [e.verts]):
+                        abs(w.co[i] - x) < 1e-3 and abs(q.co[i] - x) < 1e-3 for i, x in st.naht for w, q in [e.verts]) and not any(
+                        all(abs(v.co[i] - x) < 1e-3 for v in e.verts for i, x in kante) for k_, kante in st.anschlag if k_ == f["k"]):
                     andere = [g for g in e.link_faces if g is not face][0]
                     ne = np.array(face.normal) + np.array(andere.normal)
                     F["kanten"].append((np.array(e.verts[0].co), np.array(e.verts[1].co), ne[1] / max(np.linalg.norm(ne), 1e-6)))
