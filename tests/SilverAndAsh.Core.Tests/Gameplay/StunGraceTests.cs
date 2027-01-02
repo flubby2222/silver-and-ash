@@ -32,9 +32,20 @@ public class StunGraceTests
         },
     };
 
-    /// <summary>A world with one enemy of <paramref name="kind"/> two cells ahead: G ghoul, B bat, S skeleton, W crypt warden, T Gorm.</summary>
+    /// <summary>
+    /// A world with one enemy of <paramref name="kind"/> two cells ahead: G ghoul, E strong ghoul, B bat, S skeleton,
+    /// W crypt warden, T Gorm.
+    /// </summary>
     private static (GameWorld World, IEnemy Enemy) Arena(char kind, Balance? balance = null)
     {
+        if (kind == 'E')
+        {
+            var ghouls = (balance ?? Lasting).Variants.Ghoul with { MinDistance = 0, Chance = 1f, ChancePerStep = 0f, MaxChance = 1f };
+            var strong = Arena('G', (balance ?? Lasting) with { Variants = (balance ?? Lasting).Variants with { Ghoul = ghouls } });
+            Assert.Equal(EnemyClass.Elite, strong.Enemy.Class);
+            return strong;
+        }
+
         const string hall = ".........\n.........\n....P....\n.........\n.........\n.........\n.........\n.........";
         var level = LevelParser.Parse(hall);
         (int, int)[] ahead = [(4, 4)];
@@ -70,6 +81,7 @@ public class StunGraceTests
 
     [Theory]
     [InlineData('G')]
+    [InlineData('E')]
     [InlineData('B')]
     [InlineData('S')]
     [InlineData('W')]
@@ -149,6 +161,19 @@ public class StunGraceTests
         Assert.True(world.ApplyStatus(ghoul, kind, world.Player));   // and is renewed as before
     }
 
+    [Theory]
+    [InlineData(StatusKind.Marked)]
+    [InlineData(StatusKind.CleansingFlame)]
+    [InlineData(StatusKind.GraveChill)]
+    public void No_other_effect_begins_the_grace_of_a_stun(StatusKind kind)
+    {
+        var (world, ghoul) = Arena('G');
+        Assert.True(world.ApplyStatus(ghoul, kind, world.Player));
+
+        Assert.False(ghoul.Status.IsImmuneTo(StatusKind.Stun));
+        Assert.True(Stuns(world, ghoul), $"No stun takes hold after {kind}.");
+    }
+
     [Fact]
     public void A_grace_of_zero_still_renews_no_running_stun_and_lets_the_next_one_in_at_once()
     {
@@ -217,6 +242,7 @@ public class StunGraceTests
 
     [Theory]
     [InlineData('G')]
+    [InlineData('E')]
     [InlineData('B')]
     [InlineData('S')]
     [InlineData('W')]
@@ -233,6 +259,8 @@ public class StunGraceTests
 
     [Theory]
     [InlineData('G')]
+    [InlineData('E')]
+    [InlineData('B')]
     [InlineData('S')]
     [InlineData('W')]
     public void Stun_and_stagger_in_turn_hold_no_enemy_for_good(char kind)

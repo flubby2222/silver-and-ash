@@ -9,7 +9,7 @@ Gelesen wurden [WeaponEffects.cs](../../src/SilverAndAsh.Core/Gameplay/WeaponEff
 - Beim Fund einer Waffe wird gewürfelt, ob sie einen Effekt trägt (`balance:statusEffects.weaponShare`) und welchen (gleichverteilt aus `WeaponEffects.Choosable`: Marked, CleansingFlame, GraveChill, Stun, Leech). Der Wurf bleibt für die Waffe in diesem Lauf bestehen; die Startwaffen (Klinge, Pistole) tragen nie einen ([WeaponEffects.RollFind](../../src/SilverAndAsh.Core/Gameplay/WeaponEffects.cs)).
 - Bei jedem Treffer würfelt eine Waffe mit Effekt einmal mit der Chance ihrer Güte (`balance:statusEffects.weaponHitChance.common`, `.rare`, `.epic`, `.legendary`, `.vampiric`; `RollHit`). Bei Schrot und mehreren Treffern auf denselben Gegner würfelt jeder Treffer; ein Effekt auf dem Gegner wird dabei höchstens einmal gesetzt, Leech heilt für jeden Erfolg (`SetOffForEachHit`).
 - Einen Effekt auf dem Gegner bekommt nur ein lebender Gegner; Leech greift auch, wenn der Treffer tötet (`SetOffWeaponEffect`).
-- Setzt man einen Effekt, der schon läuft, bleibt der mit der längeren Restzeit; Restzeiten addieren sich nicht ([StatusEffects.Apply](../../src/SilverAndAsh.Core/Gameplay/StatusEffects.cs)).
+- Setzt man einen Effekt, der schon läuft, bleibt der mit der längeren Restzeit; Restzeiten addieren sich nicht. Ausnahme ist der Stun bei jedem Gegner außer Gorm: Er wird nie erneuert (#1088, Zeile Stun unten) ([StatusEffects.Apply](../../src/SilverAndAsh.Core/Gameplay/StatusEffects.cs)).
 - Mit `--give <waffe>:<effekt>` lässt sich der Effekt im Debug-Build festlegen (siehe [Bedienung](bedienung.md)).
 
 ## Die Effekte (ist so)
@@ -19,10 +19,12 @@ Gelesen wurden [WeaponEffects.cs](../../src/SilverAndAsh.Core/Gameplay/WeaponEff
 | Marked | Jeder Treffer auf den markierten Gegner macht mehr Schaden (Faktor `1 + bonus` in `DamageRules.Standard`) | `balance:statusEffects.marked.bonus`, `balance:statusEffects.marked.seconds` |
 | CleansingFlame | Schaden in Stößen: Alle `tickSeconds` bekommt der Gegner den bis dahin aufgelaufenen Schaden als Treffer (`CleansingFlame.DamageOnTick`, über `Damage`); ein Kill zählt für den, der die Flamme gesetzt hat | `balance:statusEffects.cleansingFlame.seconds`, `.damagePerSecond`, `.tickSeconds` |
 | GraveChill | Der Gegner geht und fliegt langsamer, Faktor `1 - slow` ([GraveChill.Pace](../../src/SilverAndAsh.Core/Gameplay/GraveChill.cs), angewandt in Ghoul und CryptWarden; bei der Fledermaus beim Kreisen und Steigen); Gorm geht nur um `gormSlow` langsamer; die Dauer der Angriffe ändert sich nicht | `balance:statusEffects.graveChill.slow`, `.gormSlow`, `.seconds` |
-| Stun | Der Gegner steht still und greift nicht an; Gorm bleibt nicht stehen, er geht nur um `gormSlow` langsamer und hat keine Schonzeit. Bei allen anderen wird ein laufender Stun nie erneuert, und `graceSeconds` lang danach nehmen sie keinen neuen an (#1088). Stun und Grabeskälte addieren sich bei ihm nicht, die stärkere Verlangsamung gilt ([GormPace.cs](../../src/SilverAndAsh.Core/Gameplay/GormPace.cs)) | `balance:statusEffects.stun.seconds`, `.gormSlow`, `.graceSeconds`; Einzelheiten in [Trefferzustände](trefferzustaende.md) |
+| Stun | Der Gegner steht still und greift nicht an; Gorm bleibt nicht stehen, er geht nur um `gormSlow` langsamer und hat keine Schonzeit. Bei allen anderen wird ein laufender Stun nie erneuert, und `graceSeconds` lang danach nehmen sie keinen neuen an (#1088). Bei Gorm addieren sich Stun und Grabeskälte nicht, die stärkere Verlangsamung gilt ([GormPace.cs](../../src/SilverAndAsh.Core/Gameplay/GormPace.cs)) | `balance:statusEffects.stun.seconds`, `.gormSlow`, `.graceSeconds`; Einzelheiten in [Trefferzustände](trefferzustaende.md) |
 | Leech | Wirkt auf den Spieler, nicht auf den Gegner: Er bekommt sofort den Anteil `share` des Trefferschadens als Leben, Bruchteile werden gesammelt | `balance:statusEffects.leech.share` |
 
 Der Wert hinter Leech als **Item** ist ein anderer: `balance:items.leech.share`. Gleicher Name, getrennte Werte (`HealByLeechItem`, [Player.Items.cs](../../src/SilverAndAsh.Core/Gameplay/Player.Items.cs)).
+
+Welcher Effekt auf welche Gegnerart wirkt, steht je Art unter `balance:resistances` (#1036, [Resistances.cs](../../src/SilverAndAsh.Core/Gameplay/Resistances.cs)); ausgeliefert wirkt jeder wie oben beschrieben.
 
 Während Gorm in Phase 2 brüllt, nimmt er keinen dieser Effekte an, und seine laufenden enden mit dem Brüllen ([Gorm](gorm.md), Issue #1584).
 

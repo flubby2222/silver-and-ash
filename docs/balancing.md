@@ -2795,7 +2795,7 @@ Nachher:
 
 ### Offen: Der Konter allein kann Angriffe ganz verhindern
 
-Im gleichmäßigen Takt kommen Ghul und Fledermaus gegen die halb geladene Peitsche, das Skelett gegen die voll geladene und der starke Ghul gegen die halb geladene Keule (0,6 je Minute) nicht mehr zum Angriff, **auch ganz ohne Stun**. Die längste Strecke am Stück bleibt dabei bei 1,1 s: Der Gegner handelt, aber jedes Ausholen wird gekontert. Das ist der Konter (#1087), nicht der Stun oder das Taumeln im Wechsel; an ihm ist hier nichts geändert. Wie viel davon mit menschlicher Streuung übrig bleibt, ist hier nicht gemessen.
+Im gleichmäßigen Takt kommen Ghul und Fledermaus gegen die halb geladene Peitsche und das Skelett gegen die voll geladene nicht mehr zum Angriff, **auch ganz ohne Stun**. Unter einem Angriff je Minute bleiben außerdem, ebenfalls ohne Stun, der starke Ghul gegen die halb geladene Peitsche (0,2) und die halb geladene Keule (0,6) sowie der Ghul gegen die halb geladene Jagdaxt (0,8) und die voll geladene Klinge (0,6). Die längste Strecke am Stück bleibt dabei bei 1,1 s: Der Gegner handelt, aber jedes Ausholen wird gekontert. Das ist der Konter (#1087), nicht der Stun oder das Taumeln im Wechsel; an ihm ist hier nichts geändert. Wie viel davon mit menschlicher Streuung übrig bleibt, ist hier nicht gemessen.
 
 ## Widerstände je Gegner (#1036)
 
