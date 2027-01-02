@@ -61,7 +61,7 @@ public sealed partial class GameWorld
     }
 
     private static bool HasLeftTheAltar(Player player, PlayerInput input) =>
-        input.Move != Vector2.Zero || input.Jump || input.Dash
+        input.Move != Vector2.Zero   // a jump or a dash moves the player at once: the distance sees it
         || Vector3.Distance(player.Position, player.AltarPosition) > AltarLeash;
 
     // Ash Nova: every target in the ring is hit once, and the enemies are pushed away from the player as by a blow -

@@ -158,20 +158,24 @@ public class AshNovaTests
     [Fact]
     public void Who_was_hit_by_the_same_ring_takes_no_damage_from_the_one_flying_into_them()
     {
-        // The far ghoul has stone at its back and cannot give way; the near one flies into it.
-        var world = World("P\nG\nG\n#");
-        var far = world.Ghouls.MaxBy(ghoul => ghoul.Position.Z)!;
-        var health = far.Health;
+        // The warden behind the ghoul stands firm, so the ghoul is hurled into him.
+        var level = LevelParser.Parse("P\n.\n.\n.").WithEnemies([(0, 1)], [], null, [(0, 2)]);
+        var still = Still with { CryptWarden = Still.CryptWarden with { Speed = 0f } };
+        var world = Learned(new GameWorld(level, 1, still));
+        var ghoul = world.Ghouls[0];
+        var warden = world.Enemies.OfType<CryptWarden>().Single();
+        var health = ghoul.Health;
 
-        SetOff(world);
+        var events = SetOff(world);
+        var wardenAfterTheRing = warden.Health;
         RunTicks(world, PlayerInput.None, PushTicks);
 
-        // Its own push ends in the wall, which hurts; the ghoul that came flying adds nothing.
-        var alone = World("P\n.\nG\n#");
-        SetOff(alone);
-        RunTicks(alone, PlayerInput.None, PushTicks);
-        Assert.Equal(alone.Ghouls[0].Health, far.Health);
-        Assert.True(health - far.Health >= Nova.Damage);
+        Assert.Equal(2, events.OfType<TargetHitBy>().Count());
+        Assert.True(
+            FlatDistance(ghoul.Position, warden.Position) < ghoul.Body.Radius + warden.Body.Radius + 0.1f,
+            "The ghoul never reached the warden - the test would prove nothing.");
+        Assert.Equal(health - Nova.Damage, ghoul.Health);
+        Assert.Equal(wardenAfterTheRing, warden.Health);
     }
 
     [Fact]
