@@ -175,9 +175,11 @@ public class FightRetreatTests
         var zero = new LevelZero(RoomTemplateParser.LoadAll(RepositoryFiles.Find("assets/rooms")));
         var mode = new FightMode { Balance = Balance };
 
-        var first = mode.Fight(zero, 1, WeaponKind.Pistol, new Report());
+        // The run and its repetition side by side (issue #1161): each builds its own world.
+        var runs = SharedRuns.Twice(() => mode.Fight(zero, 1, WeaponKind.Pistol, new Report()));
+        var first = runs.Get(0);
 
-        Assert.Equal(first, mode.Fight(zero, 1, WeaponKind.Pistol, new Report()));
+        Assert.Equal(first, runs.Get(1));
         Assert.Equal(WeaponKind.Pistol, first.Weapon);
         Assert.True(first.DamageDealt > 0);
     }

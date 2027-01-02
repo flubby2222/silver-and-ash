@@ -11,7 +11,8 @@ Gegnern, die nicht mehr versteckt sind. Ein zweiter Lauf ohne Messpunkte (allein
 
 Ausgabe: Bytes je Tick (Mittel, Median, groesster Tick), Pruefsumme ueber die Orte aller Figuren je Tick (gleich heisst:
 gleicher Spielverlauf) und die Methoden nach eigenen Bytes ("eigen" ohne, "gesamt" mit den Methoden, die sie aufruft),
-danach dieselben fuer den groessten Tick. Ein Iterator (yield) und seine Bytes zaehlen bei der Methode, die ihn aufruft.
+danach dieselben fuer den groessten Tick. Dazu aus dem Lauf ohne Messpunkte, wie lange die Ticks dauern, wie oft und wie
+lange die Speicherbereinigung (Garbage Collection) dabei anhielt, und die zehn Ticks mit den meisten Bytes (Issue #1733). Ein Iterator (yield) und seine Bytes zaehlen bei der Methode, die ihn aufruft.
 --bot spielt statt der Raeume einen anderen Modus des Bots, etwa ganze Ebenen.
 
 Fuer vorher/nachher als --stand den Commit nennen, von dem der Branch abgeht (git merge-base HEAD origin/main), nicht
@@ -20,7 +21,7 @@ origin/main: Der wandert, sobald eine andere Sitzung holt, und dann vergleicht m
 import argparse, io, os, shutil, subprocess, sys, tarfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-PARTS = ['src/SilverAndAsh.Core', 'tools/SilverAndAsh.BotRun', 'assets/rooms', 'assets/balance.json', 'Directory.Build.props', 'global.json']
+PARTS = ['src/SilverAndAsh.Core', 'tools/SilverAndAsh.BotRun', 'assets/rooms', 'assets/models', 'assets/balance.json', 'Directory.Build.props', 'global.json']
 TICK = 'world.Tick(input);'
 QUIET = ['-c', 'Release', '-m:2', '-nodeReuse:false', '-v', 'q', '-nologo', '-p:TreatWarningsAsErrors=false', '-p:WarningLevel=0',
          '-p:EnforceCodeStyleInBuild=false', '-p:RunAnalyzers=false']
@@ -97,6 +98,18 @@ def summary(name, rows):
           f'Pruefsumme {checksum[1]} ueber {checksum[2]} Ticks')
 
 
+def pauses(rows):
+    """Dauer der Ticks, Pausen der Speicherbereinigung und die Ticks mit den meisten Bytes."""
+    times = next(row for row in rows if row[0] == 'times')
+    over = next(row for row in rows if row[0] == 'over')
+    print(f'Dauer je Tick in ms: Median {times[1]}, 99 % {times[2]}, 99,9 % {times[3]}, laengster {times[4]}; '
+          f'Speicherbereinigung in diesen Ticks: {times[5]} mal, davon Stufe 1 und 2 {times[6]}, Stufe 2 {times[7]}, zusammen {times[8]} ms')
+    print(f'Ticks ueber 100 000 Bytes: {over[1]}, ueber 500 000 Bytes: {over[2]}')
+    print('\n| groesste Ticks: Bytes | ms | Spiel | Tick |\n|---|---|---|---|')
+    for _, size, took, world, tick in (row for row in rows if row[0] == 'large'):
+        print(f'| {size} | {took} | {world} | {tick} |')
+
+
 def main():
     ask = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ask.add_argument('--stand')
@@ -118,6 +131,7 @@ def main():
     output, rows = play(bot, target, bot_args, args.gegner)
     print(output)
     summary('Ohne Messpunkte', rows)
+    pauses(rows)
     if args.nur_summe:
         return
 

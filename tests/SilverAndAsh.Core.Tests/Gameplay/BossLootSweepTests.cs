@@ -57,7 +57,7 @@ public class BossLootSweepTests
             {
                 Chests = Balance.Default.Chests with { TreasureChestsMin = 0, TreasureChestsMax = 0 },
             };
-            var run = LootReport.Run(Templates, noTreasureChests, seed, seed).Single();
+            var run = LootReport.Run(Templates, noTreasureChests, seed, seed, withPropsAndWell: false).Single();
             Assert.Equal(2, run.Pieces.Count(piece => piece.Source == LootReport.Gorm));
         }
 

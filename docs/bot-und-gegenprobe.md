@@ -32,7 +32,7 @@ Aufbau: `<modus> [--seeds VON..BIS] [--repo ORDNER]`. Ohne `--seeds` laufen die 
 | `stuck` | In jeder Arena und im Bossraum erst an der Tür und in der Raummitte still stehen, dann sich dort bewegen (laufen, springen, ausweichen): kein Gegner (Ghul, Fledermaus, Gorm), der einen Spieler jagt, darf länger als das Doppelte seiner längsten erlaubten Pause aus der Balance kein neues Gelände erreichen, ohne anzugreifen (#591, #670, siehe [Hängende Gegner](#hängende-gegner-stuck)). | etwa 3 min; 40 Seeds etwa 15 min |
 | `seeds` | Baut jede Ebene zweimal und vergleicht sie (gleicher Seed muss gleiche Ebene geben) und zählt, wie viele Versuche der Generator brauchte. | etwa 3 s; 1 000 Seeds etwa 100 s |
 | `knives` | Ein Spieler mit den Wurfmessern steht am Start und in der Mitte jedes Raums, dreht sich einmal im Kreis und wirft Hand um Hand, waagrecht, nach unten und nach oben, und lädt dazwischen nach (#816, #821, #822). Nach jedem Tick gilt: nie stecken mehr Messer, als `stuckMax` aus der Balance erlaubt; kein Messer fliegt im Stein oder länger, als seine Reichweite trägt; ein Messer in einem Gegner steckt in einem, der getroffen werden kann; kein Messer prallt öfter ab, als `knifeFlight.ricochets` erlaubt, jeder Abpraller zählt um eins weiter, und der Zähler am Messer stimmt mit den gemeldeten Abprallern überein (#822); die Hand hält nie mehr Messer, als sie fasst. Am Ende ist jedes geworfene Messer gelandet oder ausgeflogen. | wenige Sekunden |
-| `prints` | Je Seed eine Zeile mit einem Fingerabdruck der Räume, wie der Generator sie legt (`rooms`: ohne Gegner, Kisten und Brunnen), eine mit dem der fertigen Ebene (`level`) und einer mit dem ihrer Beute (`loot`: das Spiel des Beute-Berichts, alle Kisten geöffnet, alle Räume geräumt, danach jedes liegende Stück mit Nummer, Art, Menge und Ort). Gedacht für Umbauten ohne Verhaltensänderung (#484): auf `main` und auf dem Branch mit denselben Seeds laufen lassen und die Ausgaben vergleichen (`fc`); jede abweichende Zeile nennt den Seed. Prüft selbst nichts, findet also keinen Fehler. | wenige Sekunden; 1 000 Seeds etwa 85 s |
+| `prints` | Je Seed eine Zeile mit einem Fingerabdruck der Räume, wie der Generator sie legt (`rooms`: ohne Gegner, Kisten und Brunnen), eine mit dem der fertigen Ebene (`level`) und einer mit dem ihrer Beute (`loot`: das Spiel des Beute-Berichts, alle Kisten geöffnet, alle Räume geräumt, jeder zerbrechliche Behälter zerschlagen, Sirius' Relief bespielt, bis er leer ist; danach jedes liegende Stück mit Nummer, Art, Menge und Ort). Gedacht für Umbauten ohne Verhaltensänderung (#484): auf `main` und auf dem Branch mit denselben Seeds laufen lassen und die Ausgaben vergleichen (`fc`); jede abweichende Zeile nennt den Seed. Prüft selbst nichts, findet also keinen Fehler. | wenige Sekunden; 1 000 Seeds etwa 85 s |
 | `furnished` | Je Seed eine Halle mit zufälligen Props, darin jeder Gegner (Ghul, Fledermaus, Gruftwächter, Armbrust-Skelett, Gorm) für sich, ein stehender Spieler: Keiner darf trotz vorhandenem Weg ausbleiben oder dauernd wenden (#1509, siehe [Hallen mit Props](#hallen-mit-props-furnished)). | wenige Sekunden; 3 000 Seeds mit `--parallel 2` etwa 100 s |
 | `hunt` | Jagd um einen festen Körper: der Teleporter einer erzeugten Ebene, der Spieler stehend und erst weglaufend; kein Gegner darf ausbleiben, der ohne Teleporter ankommt (#1509, siehe [Jagd um den Teleporter](#jagd-um-den-teleporter-hunt)). | etwa 5 s; 200 Seeds mit `--parallel 2` etwa 25 s (stark belasteter Rechner: über 2 min) |
 | `run` | Ganze Ebenen vom Start bis zur Treppe: Schlüssel, Schlösser, Silber, Brunnen, Truhen, Beute je Stufe, Erfahrung, Dauer (#1859, siehe [Ganze Ebenen](#ganze-ebenen-run)). | 30 Seeds mit `--parallel 2` auf einem ausgelasteten Rechner: alle Räume etwa 9 min, kürzester Weg etwa 4 min |
@@ -77,20 +77,7 @@ Wirft das Spiel in einem Szenario eine Ausnahme, wird daraus ein Befund mit Szen
 
 ### PR gegen `main` vergleichen
 
-Weil die Zähler ohne Zeiten ausgegeben werden, lassen sich zwei Läufe direkt vergleichen. Den Stand von `main` holt man in einen zweiten Arbeitsordner (*Worktree*: ein weiterer ausgecheckter Stand desselben Repositorys):
-
-```
-git fetch origin
-git worktree add tmp/vergleich-main origin/main
-dotnet run --project tmp/vergleich-main/tools/SilverAndAsh.BotRun -c Release -- arena --repo tmp/vergleich-main > tmp/main.txt
-dotnet run --project tools/SilverAndAsh.BotRun -c Release -- arena > tmp/pr.txt
-git diff --no-index tmp/main.txt tmp/pr.txt
-git worktree remove tmp/vergleich-main
-```
-
-Der zweite Arbeitsordner und die beiden Ausgaben liegen unter `tmp/` im eigenen Arbeitsordner, nicht daneben und nicht in `%TEMP%` (Issue #1442); `tmp/` nie committen. Solange `main` das Werkzeug noch nicht hat, geht das erst nach dem Merge von #573.
-
-Ein Agent, der selbst schon in einem Worktree arbeitet, legt keinen zweiten an. Er holt den Stand von `main` für einzelne Dateien mit `git checkout origin/main -- <pfad>`, lässt den Modus laufen und holt seinen eigenen Stand mit `git checkout HEAD -- <pfad>` zurück.
+Dafür gibt es `python tools/core_vergleich.py`: Es baut beide Stände, spielt sie mit dem Bot und meldet, ob sich etwas unterscheidet. Beschrieben im Abschnitt „Alt gegen neu vergleichen“ am Ende dieser Datei. Einen zweiten Arbeitsordner braucht es dafür nicht.
 
 ### Hallen mit Props (`furnished`)
 
@@ -188,7 +175,7 @@ Die Dauer ist damit keine Spielzeit eines Menschen, sondern ein Vergleichswert z
 
 Gleicher Seed, gleiche Werte, gleiches Ergebnis; `--parallel` ändert nichts daran (`LevelRunTests`). Was die Tabelle zählt und mittelt, prüft `LevelRunTableTests`.
 
-**Neben dem Balance-Report lesen:** Dessen Zeile *Silver / Total* zählt nur, was Gegner fallen lassen. `silver found` enthält dazu das Silber aus Props (dort eine eigene Zeile) und Gorms Haufen (`gorm.silverMin` bis `silverMax`, dort gar nicht). Gorms Silber kommt erst am Ende, vor ihm ist es nicht auszugeben. Seine *Experience* ist die ohne Mehrfach- und Combo-Bonus. Er rechnet außerdem ab Seed 0, `run` üblicherweise ab 1.
+**Neben dem Balance-Report lesen:** Dessen Zeile *Silver / Total* zählt nur, was Gegner fallen lassen. `silver found` enthält dazu das Silber aus Props und Gorms Haufen (`gorm.silverMin` bis `silverMax`); zu vergleichen ist deshalb die Zeile *All sources, all taken* (#1886), die davon ausgeht, dass man alles einsammelt. Gorms Silber kommt erst am Ende, vor ihm ist es nicht auszugeben. Seine *Experience* ist die ohne Mehrfach- und Combo-Bonus. Er rechnet außerdem ab Seed 0, `run` üblicherweise ab 1.
 
 ### Vor Gorm stehen (`gorm`)
 
@@ -580,7 +567,22 @@ dotnet test tests/SilverAndAsh.Core.Tests -c Release --list-tests > tmp/neu.txt 
 python tools/diff-umbenennung.py tmp/alt.txt tmp/neu.txt
 ```
 
-Eine Liste ist die Ausgabe von `dotnet test --list-tests`, wie sie ist (es zählen die um vier Leerzeichen eingerückten Zeilen), oder eine Datei mit einem Namen je Zeile; UTF-8 und UTF-16 (`>` in PowerShell 5.1) gehen. Als umbenannt gilt ein Paar, wenn Methode und Argumente gleich sind und nur Klasse oder Namensraum wechseln, oder wenn Klasse und Argumente gleich sind und die meisten Wörter des Methodennamens. Das ist aus den Namen geschlossen, darum stehen beide da. Eine geänderte Datenzeile einer `Theory` erscheint als entfallen und neu. **Exit-Code:** `0` dieselben Tests, `1` Unterschiede, `2` kein Vergleich (Datei fehlt oder enthält keine Testnamen). Den alten Stand holt man wie oben unter [PR gegen `main` vergleichen](#pr-gegen-main-vergleichen).
+Eine Liste ist die Ausgabe von `dotnet test --list-tests`, wie sie ist (es zählen die um vier Leerzeichen eingerückten Zeilen), oder eine Datei mit einem Namen je Zeile; UTF-8 und UTF-16 (`>` in PowerShell 5.1) gehen. Als umbenannt gilt ein Paar, wenn Methode und Argumente gleich sind und nur Klasse oder Namensraum wechseln, oder wenn Klasse und Argumente gleich sind und die meisten Wörter des Methodennamens. Das ist aus den Namen geschlossen, darum stehen beide da. Eine geänderte Datenzeile einer `Theory` erscheint als entfallen und neu. **Exit-Code:** `0` dieselben Tests, `1` Unterschiede, `2` kein Vergleich (Datei fehlt oder enthält keine Testnamen).
+
+Die Liste des alten Stands braucht eine vollständige Kopie davon unter `tmp/`, ohne zweiten Worktree (`core_vergleich.py` hilft hier nicht, es kopiert `tests/` nicht). `design/` bleibt weg, es ist groß und wird dafür nicht gebraucht (Git Bash, aus dem eigenen Arbeitsordner):
+
+```
+git fetch origin
+mkdir -p tmp/alt
+git archive -o tmp/alt.tar origin/main -- . ":(exclude)design"
+tar -xf tmp/alt.tar -C tmp/alt
+dotnet test tmp/alt/tests/SilverAndAsh.Core.Tests -c Release --list-tests > tmp/alt.txt
+dotnet test tests/SilverAndAsh.Core.Tests -c Release --list-tests > tmp/neu.txt
+python tools/diff-umbenennung.py tmp/alt.txt tmp/neu.txt
+rm -rf tmp/alt tmp/alt.tar
+```
+
+Ist `main` seit dem Abzweigen weitergegangen, steht statt `origin/main` der gemeinsame Stand da (`git merge-base origin/main HEAD` nennt ihn).
 
 ### Den Bot gegenprüfen
 
@@ -631,3 +633,109 @@ Belegte Proben für `slam` (#629), jeweils `slam --seeds 1`:
 | In `PushOutOf`, Zweig der Gegner: `enemy.PlaceAt(PushedInto(…, enemy.Body.Radius));` → `enemy.PlaceAt(PushedInto(…, enemy.Body.Radius) + new Vector3(0.6f, 0f, 0.6f));` | Exit `1`, „in the stone of the boss portal“: Gorm 7, Ghul 13, Fledermaus 15; dazu Ghule und Fledermäuse in der sperrenden Tür |
 
 Überlebt die Probe, zuerst das Raster prüfen: Ein Fehler, der nur an einer schmalen Stelle auftritt (etwa am Rand eines Bogens, #629), fängt der Bot nur, wenn sein Raster bis dorthin reicht. `slam` geht deshalb quer zum Durchgang alle 5 cm und nimmt die erste freie Tiefe, statt feste Punkte abzulaufen. Dass das Raster fein genug bleibt, sichern die Untergrenzen (siehe *Übersprungene Plätze*).
+
+## Alt gegen neu vergleichen (`tools/core_vergleich.py`)
+
+Die Frage „Verhält sich das Spiel ohne die neue Funktion genauso wie vorher?“ beantwortet ein Aufruf aus dem eigenen Arbeitsordner (Issue #1496):
+
+```
+git fetch origin
+python tools/core_vergleich.py
+```
+
+Er vergleicht `origin/main` (*alt*) mit dem **Arbeitsstand** (*neu*: alles, was gerade auf der Platte liegt, auch Nicht-Committetes). Beide Stände werden als Kopie unter `tmp/vergleich/` gebaut, also ohne zweiten Worktree, ohne die `bin`-Ordner des Repositorys anzufassen und ohne etwas nach `C:` zu schreiben (`TEMP` zeigt während des Laufs in den Arbeitsordner).
+
+**Das Werkzeug holt selbst nichts:** `origin/main` ist der Stand vom letzten `git fetch`, auch von dem einer anderen Sitzung im selben Repository. Hat er Commits, die der Arbeitsstand nicht hat, sagt das Werkzeug das gleich zu Beginn; dann ist `--alt merge-base` richtig.
+
+Auf einem Rechner mit vielen Sitzungen gehört der Aufruf wie jeder schwere Lauf in die Warteschlange: `python -X utf8 <Pfad>/schwerlauf.py -- python -X utf8 tools/core_vergleich.py …`.
+
+**Ergebnis:**
+
+```
+gleich: 837 Laeufe (Modus x Seed: fight 1, prints 200, boss 6, death 6, furnished 600, hunt 24)
+```
+
+```
+UNTERSCHIED in 1 von 28 Auftraegen; verglichen: 837 Laeufe (...)
+  fight seed 1, Zeile 1 (3 Zeilen verschieden):
+    alt: seed 1 Pistol: LOST after ...
+    neu: seed 1 Pistol: WON after ...
+Einzelheiten: ...\tmp\vergleich\bericht.txt
+```
+
+| Exit-Code | Bedeutung |
+|---|---|
+| `0` | gleich |
+| `1` | Unterschied, mit den abweichenden Zeilen |
+| `2` | keine Aussage: nicht baubar, Bot endet mit einem anderen Code als 0 oder 1 oder ohne `SUMMARY`, Ausnahme aus dem Spiel in einem Lauf, Zeitgrenze, Abbruch, falscher Aufruf |
+
+Die Einzelheiten stehen in `tmp/vergleich/bericht.txt` (höchstens 200 KB, je Aufruf neu). Fängt der Bot eine Ausnahme aus dem Spiel („`… threw …Exception`“), ist das nie „gleich“, auch wenn beide Stände dieselbe werfen: Der Rest des Szenarios ist dann nicht gespielt worden.
+
+**Abbruch:** Der Arbeitsordner wird am Ende entfernt, auch nach einem Fehler oder Strg+C. Der Vergleich läuft in einem eigenen Prozess unter einem Aufpasser. Wird der Vergleich hart beendet (Task-Manager, `taskkill`, `Stop-Process`), meldet der Aufpasser `2` statt des Codes, den der Beender setzt (oft `1`). Wird der Aufpasser selbst hart beendet, enden alle Prozesse darunter mit, aber seinen Exit-Code bestimmt dann allein der Beender; es fehlt die Zeile `gleich:` oder `UNTERSCHIED`. In beiden Fällen bleibt der Arbeitsordner liegen, und der nächste Aufruf entfernt ihn. Gelöscht wird nur, was das Werkzeug an seiner Sperrdatei `lauf-*.lock` als eigenen Ordner erkennt.
+
+| Option | Wirkung |
+|---|---|
+| `--alt <commit>` | Vergleichsstand, Standard `origin/main`. `--alt merge-base` nimmt den gemeinsamen Stand mit `origin/main`: richtig, wenn `main` seit dem Abzweigen weitergegangen ist (das Werkzeug weist darauf hin). |
+| `--neu <commit>` | Statt des Arbeitsstands ein Commit, ohne Checkout. Einen PR prüfen: `git fetch origin pull/<nr>/head`, dann `--neu FETCH_HEAD --alt merge-base`. |
+| `--modi a,b` / `--modi alle` | Bot-Modi. Standard: `fight,prints,boss,death,furnished,hunt`, `fight` dabei nur mit Seed 1. `alle` nimmt jeden Modus des Bots, auch `fight`. Kennt der Bot eines Stands einen davon nicht, endet der Aufruf vor dem Bauen mit `2`. |
+| `--seeds 1..20` | Seeds für alle gewählten Modi; sonst hat jeder Modus seine eigenen (Tabelle unten). |
+| `--waffe whip` | Nur diese Waffe im Modus `fight`; ohne `fight` in `--modi` ein falscher Aufruf. |
+| `-- <Schalter>` | Was hinter `--` steht, bekommt der Bot beider Stände, z. B. `--modi furnished -- --walk 12` oder `--modi fight -- --room all`. Der Bot lehnt Schalter ab, die nicht zum Modus passen (Exit-Code `2`). Pfade darin (etwa `--hall <datei>`) gelten vom Ordner des jeweiligen Stands aus; für eine Datei unter `tmp/` den absoluten Pfad angeben. |
+| `--setze name=wert` | Ändert einen Wert der `balance.json` **nur in der Kopie des neuen Stands**, mehrfach möglich. So fragt man „gleich wie vorher, wenn der neue Wert auf 0 steht?“, ohne eine Datei anzufassen. Ob der Vergleich eine Änderung überhaupt bemerkt, zeigt `--modi fight --seeds 1 --setze ghoul.speed=4` (Ghul langsamer als die heutigen 5): `UNTERSCHIED`. |
+| `--bot alt` / `--bot neu` | Beide Stände mit demselben Bot spielen. Standard: jeder mit seinem eigenen; ändert der PR den Bot, weist das Werkzeug darauf hin. |
+| `--prozesse 2` | Läufe nebeneinander (Standard 2). Gebaut wird immer mit `-m:2`. |
+| `--zeitlimit 900` | Sekunden je Lauf. |
+| `--repo <ordner>` | Der Arbeitsstand eines anderen Ordners. Die Arbeitsdateien bleiben trotzdem unter `tmp/` des Ordners, aus dem der Aufruf kommt. |
+
+**Was „gleich“ heißt:** Die **Ausgaben des Bots** sind gleich, nicht mehr. Er spielt jede Ebene immer gleich; was er nie erreicht, ist damit nicht belegt. Und auch was er erreicht, fällt nur auf, wenn es sich in der Ausgabe zeigt: Manche Modi geben Gemessenes aus, andere nur, wie oft etwas geschah.
+
+Gemessen am 02.01.2027 mit `--modi alle` (`fight` nur Seed 1, sonst die Seeds der Tabelle unten), je einmal mit dem Ghul 0,2 % (`--setze ghoul.speed=4.99`) und 20 % (`ghoul.speed=4`) langsamer als die heutigen 5:
+
+| Modus | Die Ausgabe enthält | 0,2 % | 20 % |
+|---|---|---|---|
+| `fight` | je Lauf Ticks, Schaden, Angriffe, Gorm-Zeiten | bemerkt | bemerkt |
+| `run` | Zeit auf 0,1 s, Silber, Erfahrung, Schaden | bemerkt | bemerkt |
+| `stuck` | längste Pausen in Ticks, Befunde mit Position | bemerkt | bemerkt |
+| `knives` | Zähler mit großen Zahlen (Abpraller, Treffer) | bemerkt | bemerkt |
+| `gorm` | Zeiten auf 0,1 s, Anteile in ganzen Prozent; nur der Kampf gegen Gorm | kein Ghul | kein Ghul |
+| `hunt`, `arena`, `furnished`, `boss`, `death` | nur Zähler: Treffer am Spieler, Tür zu, Boss erreicht, Weg gefunden | **gleich** | **gleich** |
+| `slam` | nur Zähler: wer beim Zuschlagen der Bosstür wo stand | **gleich** | **gleich** |
+| `bat` | nur Zähler zur Fledermaus am Bossportal | kein Ghul | kein Ghul |
+| `prints`, `seeds` | Fingerabdrücke von Ebene und Beute, Generator-Versuche; kein Spielablauf | **gleich** | **gleich** |
+
+`hunt`, `arena`, `furnished`, `boss`, `death`, `slam` und `bat` bemerken eine Änderung nur, wenn sie kippt, ob oder wie oft etwas geschieht. `prints` und `seeds` sind bei Ebene und Beute genau (Fingerabdruck), sehen vom Spielablauf aber nichts. Bei Gorm ebenso: `--setze gorm.maxHealth=5400` fällt in `gorm` auf, in `boss` nicht. Läuft keiner der ersten fünf (`fight`, `run`, `stuck`, `knives`, `gorm`), sagt das Werkzeug das unter `gleich:`. `gorm` rundet; wenige Ticks Unterschied können dort verschwinden. Der Standard-Aufruf misst fein nur mit `fight` Seed 1: Wer etwas ändert, das dort nicht vorkommt, oder `fight` weglässt, nimmt `run` oder `stuck` dazu oder stellt eigene Fragen (`--frage`).
+
+### Laufzeit je Modus
+
+Gemessen am 01.01.2027 mit `--modi alle` bei 100 % CPU-Last (gleiche Stände, `--prozesse 2`), Wandzeit je Modus (etwa die Summe der Prozesszeiten beider Stände, geteilt durch 2). Auf einem freien Rechner deutlich weniger (nicht gemessen).
+
+| Modus | Seeds | Sekunden | im Standard |
+|---|---|---|---|
+| `fight` | 1..6 | 1461 | nur Seed 1 |
+| `prints` | 1..200 | 84 | ja |
+| `boss` | 1..6 | 12 | ja |
+| `death` | 1..6 | 41 | ja |
+| `furnished` | 1..600 | 45 | ja |
+| `hunt` | 1..24 | 79 | ja |
+| `run` | 1..2 | 80 | |
+| `knives` | 1..6 | 183 | |
+| `arena` | 1..6 | 190 | |
+| `slam` | 1..6 | 140 | |
+| `bat` | 1..6 | 40 | |
+| `stuck` | 1..6 | 265 | |
+| `gorm` | 1 | 37 | |
+| `seeds` | 1..200 | 23 | |
+
+Der Standard-Aufruf (`fight` Seed 1, `prints`, `boss`, `death`, `furnished`, `hunt`) brauchte unter derselben Last 463 s Laufen. Dazu kommt das Bauen beider Stände (69 s). `--modi alle` brauchte 44 Minuten Laufen (noch ohne `gorm`). Wer etwas an Wurfmessern, Arenatüren, Bosstür, Fledermaus oder hängenden Gegnern ändert, nennt den passenden Modus in `--modi`.
+
+### Eigene Fragen an beide `Core.dll` (`--frage`)
+
+Für Fragen, die der Bot nicht stellt (Lauf, Strahl, Sicht, Wegfindung …), schreibt man ein kleines C#-Programm. Das Werkzeug baut es zweimal, gegen die alte und die neue `Core.dll`, lässt beide laufen und vergleicht die Ausgabe Zeile für Zeile:
+
+```
+python tools/core_vergleich.py --frage tools/core_vergleich_beispiel.cs -- 1 50
+```
+
+Was hinter `--` steht, bekommt das Programm als Argumente. Vorlage mit den Regeln (Arbeitsverzeichnis ist der jeweilige Stand, keine Zeiten ausgeben, bei Millionen Fragen Prüfsummen je Seed): `tools/core_vergleich_beispiel.cs`. `--frage` nimmt auch einen Ordner mit mehreren `.cs`-Dateien. Das Programm darf auch lesen, was `Core` für sich behält (`internal`). Eigene Programme liegen unter `tmp/`; was wiederkehrt, kommt nach `tools/`. Fragt das Programm etwas, das es nur in einem der beiden Stände gibt, scheitert dessen Bau (Exit-Code `2`).
+
+**Prüfung des Werkzeugs:** `python tools/core_vergleich.tests.py` (läuft nicht in der CI; wer das Werkzeug oder die Bot-Modi ändert, führt sie selbst aus).

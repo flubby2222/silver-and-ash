@@ -72,6 +72,7 @@ Die Physik kommt aus [Entscheidung 0002](entscheidungen/0002-spiellogik-von-anfa
 - **Stufen bis 0,4 m** steigt man einfach hinauf → eine Treppe `.123` ist begehbar (je 0,25 m).
 - **Höhere Kanten** blockieren wie eine Wand – außer man springt hoch genug (Sprunghöhe ca. 1 m).
 - **Gruben** blockieren nicht: Man fällt hinein und kann wieder herausspringen (1 m tief, Sprung ca. 1 m).
+- **Raumregel** (Issue #1883): Jede Bodenfläche einer Raum-Vorlage, auf die ein Spieler kommt, erreichen auch Bodengegner über Stufen und kommen zurück ([Levelbaukasten](design/levelbaukasten.md#podeste-ein-weg-für-bodengegner-issue-1883)).
 
 ## Beispiel
 
