@@ -37,7 +37,8 @@ Aufbau: `<modus> [--seeds VON..BIS] [--repo ORDNER]`. Ohne `--seeds` laufen die 
 | `hunt` | Jagd um einen festen Körper: der Teleporter einer erzeugten Ebene, der Spieler stehend und erst weglaufend; kein Gegner darf ausbleiben, der ohne Teleporter ankommt (#1509, siehe [Jagd um den Teleporter](#jagd-um-den-teleporter-hunt)). | etwa 5 s; 200 Seeds mit `--parallel 2` etwa 25 s (stark belasteter Rechner: über 2 min) |
 | `run` | Ganze Ebenen vom Start bis zur Treppe: Schlüssel, Schlösser, Silber, Brunnen, Truhen, Beute je Stufe, Erfahrung, Dauer (#1859, siehe [Ganze Ebenen](#ganze-ebenen-run)). | 30 Seeds mit `--parallel 2` auf einem ausgelasteten Rechner: alle Räume etwa 9 min, kürzester Weg etwa 4 min |
 | `fight` | Ein **sterblicher** Spieler mit einer echten Waffe kämpft sich vom Start bis zu Gorm (#803, siehe [Kampf-Bot](#kampf-bot-fight)). Nicht in `all`. Mit `--weapon blade\|pistol\|axe\|whip\|crossbow\|all` (Standard `all`). Mit `--room` kämpft er stattdessen [einzelne Räume in drei Arten](#räume-vergleichen-fight---room). | etwa 4 min für Seeds 1..6 und alle fünf Waffen (30 Läufe), auf einem ausgelasteten Rechner mehr |
-| `all` | alle zwölf nacheinander, in der Reihenfolge der Tabelle (auch `stuck`, aber nicht `fight`) | etwa 11 min (davon `run` etwa 3 min) |
+| `gorm` | Ein Spieler stellt sich vor Gorm und zieht die Combo durch, verglichen mit dem Bot, der sich bewegt (#1877, siehe [Vor Gorm stehen](#vor-gorm-stehen-gorm)). Eine Messung, keine Prüfung. Nicht in `all`. | 20 Seeds mit `--parallel 2` etwa 10 min (2 560 Kämpfe) |
+| `all` | alle zwölf nacheinander, in der Reihenfolge der Tabelle (auch `stuck`, aber nicht `fight` und `gorm`) | etwa 11 min (davon `run` etwa 3 min) |
 
 Nebenbei prüft der Bot nach **jedem Tick**, dass weder ein Spieler noch ein Gegner (Ghul, Fledermaus, Gorm) in einer geschlossenen Tür oder im Stein eines Bossportals steckt und kein Spieler in einer festen Zelle. Für den Stein prüft er bei jedem Körper die Achse und 24 Punkte 5 mm innerhalb seines Rands (für jeden Körper gleich, auch für Gorm), in Höhen von den Füßen bis zum Kopf (`BossPortal.Contains`); ein Körper, der den Stein nur berührt, ist kein Befund. Der Abstand der Höhen folgt aus `BossPortalShape.Blocks`: vier Fünftel des dünnsten Blocks (heute die Deckplatte, 0,15 m, also 0,12 m). `slam` und `bat` prüfen zu Beginn selbst, dass für keine ihrer Körperhöhen ein Block zwischen zwei Messhöhen durchrutscht („the stone check misses the block …“, #647) – bekommt das Portal einen dünneren Block, rücken die Höhen von selbst enger. Auch eine tote Fledermaus zählt, solange sie noch fällt oder liegt.
 
@@ -189,6 +190,28 @@ Gleicher Seed, gleiche Werte, gleiches Ergebnis; `--parallel` ändert nichts dar
 
 **Neben dem Balance-Report lesen:** Dessen Zeile *Silver / Total* zählt nur, was Gegner fallen lassen. `silver found` enthält dazu das Silber aus Props (dort eine eigene Zeile) und Gorms Haufen (`gorm.silverMin` bis `silverMax`, dort gar nicht). Gorms Silber kommt erst am Ende, vor ihm ist es nicht auszugeben. Seine *Experience* ist die ohne Mehrfach- und Combo-Bonus. Er rechnet außerdem ab Seed 0, `run` üblicherweise ab 1.
 
+### Vor Gorm stehen (`gorm`)
+
+Der Modus `gorm` (Issue #1877) misst, ob man sich im Bossraum (`boss/great-hall`) vor Gorm stellen und die Schadens-Combo durchziehen kann. Je Spielweise, Waffenpaar, Reaktionszeit und Seed gibt es zwei Kämpfe: einen mit dem sterblichen Spieler aus `balance.json` (wer gewinnt?) und einen mit unsterblichem (wie sieht der ganze Kampf aus?).
+
+```
+dotnet run --project tools/SilverAndAsh.BotRun -c Release -- gorm --seeds 1..20 --parallel 2
+dotnet run --project tools/SilverAndAsh.BotRun -c Release -- gorm --seeds 1 --ways stand --sets blade+pistol --reaction 0 --trace
+```
+
+| `--ways` | Spielweise |
+|---|---|
+| `stand` | Geht an Gorm heran (1,1 m vor seinem Körper), bleibt stehen, schlägt und schießt abwechselnd, weicht nie aus. |
+| `inplace` | Wie `stand`, springt aber über die Welle des Hammers und weicht der Kette mit dem Ausweichschritt **auf der Stelle** aus (der Schritt geht gegen Gorm, dessen Körper ihn aufhält). Gegen Ansturm und fallende Steine tut er nichts. |
+| `step` | Wie `inplace`, macht aber einen Schritt aus dem Kreis eines fallenden Steins und schlägt weiter. |
+| `late` | Wie `inplace`, liest den Hammer aber erst an der rollenden Welle, so wie `bot` – zum Vergleich der beiden bei gleicher Reaktionszeit. |
+| `bot` | Der Bot von `fight --room boss/great-hall` mit beiden Händen (umkreist, geht zurück, weicht aus). |
+| `strict` | Derselbe Bot, der die Combo nicht abreißen lässt: kein Schlag, solange die Fernkampf-Hand dran ist. |
+
+Optionen: `--sets blade+pistol,axe+pistol,whip+pistol,blade+crossbow` (Standard: diese vier), `--reaction 0,0.25,0.4` (Standard; `stand` hat keine), `--trace` schreibt für den ersten Kampf (unsterblich) jeden Tick mit Tastendruck oder Ereignis und sonst jede Sekunde eine Zeile – damit prüft man, dass der Bot wirklich vor Gorm steht und die Hände wechselt. Bei `inplace` und `step` läuft die Reaktionszeit beim Hammer ab dem erhobenen Kolben, bei `late`, `bot` und `strict` erst ab der rollenden Welle; bei 0,4 s sind die beiden Gruppen deshalb nicht vergleichbar.
+
+**Grenzen:** Der Bot kennt Zeiten und Reichweiten genau und drückt ohne Streuung; er zielt auf die Körpermitte (keine Kopftreffer), lädt keine Schläge auf, hat nur die Startausrüstung und steht im Vorschau-Raum, nicht am Ende eines Laufs.
+
 ### Kampf-Bot (`fight`)
 
 Der Modus `fight` (Issue #803) misst, wie weit ein sehr einfacher Spieler kommt, wenn er **sterblich** ist: Er spielt mit den Werten aus `assets/balance.json` (nicht mit dem unsterblichen `Play.Balance` der anderen Modi), mit echten Waffen und echten Gegnern, vom Start durch die Räume in der Reihenfolge der Route bis zu Gorm.
@@ -256,6 +279,8 @@ dotnet run --project tools/SilverAndAsh.BotRun -c Release -- fight --room all --
 | `passes of phase 2` | begonnene Durchläufe der 16-s-Schleife von Phase 2 |
 | `changes off the bar` | Abschnittswechsel, die nicht auf einem Takt lagen, von allen (alle Kämpfe) |
 
+**Tabellen aus der Ausgabe (`tools/fight-table.py`):** Aus ganzen Läufen macht das Skript je Waffe eine Zeile mit Siegen, Zeit, Schaden und „lost to“, aus dem Räume-Vergleich zwei Tabellen. Seit #708 zählt jeder Lauf mit: Ein Lauf, der als `STUCK (no progress)` oder `TICK LIMIT` endet, steht in „lost to“ als `stuck` oder `tick limit` (vorher ließ das Skript ihn weg, und die Zahl der Läufe stimmte nicht). Dazu kommen aus den `GORM`-Zeilen eine Tabelle über die Kämpfe gegen Gorm und aus den `WARDEN ROOMS`-Zeilen eine über die Räume des Gruftwächters. Eine `GORM`- oder `WARDEN`-Zeile, die es nicht lesen kann, beendet das Skript mit einem Fehler.
+
 **Beim Lesen:** Zeit und Schaden verschiedener Arten nur vergleichen, wenn alle drei den Raum gleich oft geräumt haben. Wenige Seeds streuen stark; für eine Werte-Entscheidung mehr Seeds nehmen. Die Zahlen sagen, was *dieser* Bot schafft (siehe unten). **Nicht dabei:** Der Gruftwächter kommt nur in Ebenen mit Boss-Raum vor, in einem einzelnen Kampfraum also nie; Gaben und Stufenaufstiege aus früheren Räumen fehlen.
 
 #### Reaktionszeit (`--reaction`)
@@ -282,6 +307,8 @@ Sekunden, die eine Drohung auf dem Bildschirm stehen muss, bevor der Bot ihr aus
 4. Kommt nichts frei und will die Grundregel ausweichen, geht der Ausweichschritt in die Richtung des Rückzugs. Ohne Richtung drückt er ihn nie nach vorn zum Gegner.
 
 Ein Weg in einen Gegner hinein zählt nicht als frei. Höhen (Bolzen, Haken, Fledermaus, Lichtring) zählen ab dem Boden, auch während er in der Luft ist.
+
+**Lichtring auf Stufen und Props (#708):** Der Bot rechnet nach derselben Regel wie das Spiel seit #1780 – wer steht, wird getroffen, wer springt, weicht aus. Die Ringhöhe zählt ab dem Boden des Gruftwächters und ab dem, worauf der Bot steht oder wovon er abgesprungen ist (Stufe, Prop). Sicher ist das Stehen nur, wenn diese Fläche mehr als `raisedStand.reach` über dem Gruftwächter liegt. Vorher hielt er schon eine Stufe von Ringhöhe für sicher und blieb stehen. **Grenze:** Gorms Wellen rechnet er weiter ab dem Boden der Zelle, ohne Sprünge von Props oder Stufen.
 
 **Gorms Sturm:** Solange Gorm warnt, dreht er sich mit dem Ziel und läuft erst dann dorthin, wo es beim Start steht. Der Bot rechnet so: Während der Warnung geht er weg von ihm, den Ausweichschritt zur Seite bezahlt er frühestens 0,15 s vor dem Start. Von ganz nah (unter etwa 2,5 m beim Start) reicht auch der Schritt nicht.
 
@@ -316,6 +343,7 @@ Seit #1514 sieht der Bot auch den **Gruftwächter** als Gegner (vorher griff er 
 | Schlüssel (Lage, Id) | `FightMemory.KnowsKey` | Nur mit freier Sichtlinie oder einmal gesehen. Core kennt kein `KnownKeys` wie `KnownBloodVials`; der Bot merkt sie sich selbst. |
 | Blutflaschen | `GameWorld.KnownBloodVials` | Ja: die Karte zeigt sie, sobald der Raum entdeckt ist. |
 | Eigenes Leben, Ausdauer, Munition, Nachladen, Schlüssel, Gabenangebot, Stufe, am Boden | `Player` | Ja, Anzeige am Bildschirm. |
+| Worauf er zuletzt stand (#708) | `Player.LastStoodAt` | Ja, es ist sein eigener Stand. |
 | Raum: Zellen, Art, „geräumt“ | `RoomState` | Ja: Grundriss und Karte; dass ein Kampfraum nicht geräumt ist, zeigen die verschlossenen Türen und Gitter. **Wo** der Gegner darin steht, liest der Bot nicht. |
 | Türen (offen, Art, kann man bedienen, Lage, Räume dahinter), Treppe | `GameWorld.Doors`, `Stairs` | Ja, sichtbar. Der Weg über die Türen zum Bossraum ist die dokumentierte Route (unverändert). |
 | Raster der Zellen für freie Wege | `Pathfinder` | Grundriss ja; **Grenze:** der Wegfinder kennt auch Zellen jenseits der Sicht (eine Vereinfachung, die den Bot eher stärker macht). |
@@ -385,7 +413,9 @@ Der Modus `stuck` (Issue #591, geschärft in #670) sucht Gegner, die einen Spiel
 stuck: ghoul: 2653 watched, longest still without an attack 185 ticks (ghoul 39, seed 6, room 15 in the middle), hangs from 192 ticks (7 short)
 ```
 
-Gleich lange Stillstände nennen den ersten, also den kleinsten Seed des Laufs. Ticks, in denen ein Ghul im obigen Sinn hinter einem Gegner wartet, zählen hier nicht mit; ein Ghul, der sich erst kurz vor dem Ende seines Stillstands vom Nachbarn löst, aber schon. So einer war beim Stand von #699 der Ghul von Seed 11: Mit der Schwelle auf 182, 144 oder 96 Ticks herabgesetzt stand er beim Erreichen gedrückt und wurde kein Befund (#699). Ausgewertet wird in `LongestStillSpells` (`src/SilverAndAsh.Core/Diagnostics/`), getestet in `LongestStillSpellsTests`.
+Hat der Gegner in diesem Stillstand gedrückt hinter einem anderen gewartet, steht hinter der Zahl, wie viele der Ticks das waren (#708): `185 ticks, 120 of them pressed against another enemy`.
+
+Gleich lange Stillstände nennen den ersten, also den kleinsten Seed des Laufs. Gedrückte Ticks zählen in die Länge eines Stillstands mit und werden getrennt ausgewiesen; nur **solange** ein Ghul im obigen Sinn hinter einem Gegner wartet, wird sein Stillstand nicht als längster festgehalten. Ein Ghul, der sich erst kurz vor dem Ende seines Stillstands vom Nachbarn löst, steht also mit der ganzen Länge da. So einer war beim Stand von #699 der Ghul von Seed 11: Mit der Schwelle auf 182, 144 oder 96 Ticks herabgesetzt stand er beim Erreichen gedrückt und wurde kein Befund (#699). Ausgewertet wird in `LongestStillSpells` (`src/SilverAndAsh.Core/Diagnostics/`), getestet in `LongestStillSpellsTests`.
 
 **Die Ghul-Schwelle ist knapp:** In den Seeds 1..40 liegt der längste Stillstand eines Ghuls unter der Schwelle bei 185 Ticks, 7 unter den 192. Eine Änderung an Ghul oder Level kann daraus einen Befund machen; dann zuerst den genannten Seed nachspielen und den Ort ansehen, nicht `Margin` erhöhen.
 
