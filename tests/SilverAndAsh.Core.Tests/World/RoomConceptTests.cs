@@ -15,6 +15,9 @@ public class RoomConceptTests
 
     private static readonly LayoutBalance Layout = Balance.Default.Layout;
 
+    private static readonly Lazy<IReadOnlyList<GeneratedLevel>> ManyLevels =
+        new(() => [.. Enumerable.Range(0, 200).Select(seed => LevelGenerator.Generate(Rooms, seed, Layout))]);
+
     [Fact]
     public void A_template_names_its_layout_its_concept_and_the_idea()
     {
@@ -98,11 +101,22 @@ public class RoomConceptTests
     [Fact]
     public void In_a_level_no_concept_follows_itself()
     {
-        Assert.All(Enumerable.Range(0, 200), seed => Assert.Empty(Repeats(LevelGenerator.Generate(Rooms, seed, Layout))));
+        Assert.All(ManyLevels.Value, level => Assert.Empty(Repeats(level)));
 
         // The test only says something if the same rooms repeat themselves without the rule.
         var without = Enumerable.Range(0, 50).Count(seed => Repeats(LevelGenerator.Generate(RoomsWithoutConcepts, seed, Layout)).Count > 0);
         Assert.True(without > 40, $"Only {without} of 50 levels repeat a concept without the rule.");
+    }
+
+    [Fact]
+    public void Drawing_again_prefers_no_room()
+    {
+        // About one draw in four is repeated. Always taking the first room that keeps the rule then would give one room a third.
+        var names = ManyLevels.Value.SelectMany(level => level.Rooms).Where(room => room.Kind == RoomKind.Combat).Select(room => room.TemplateName).ToList();
+        var combatRooms = Rooms.Where(room => room.Kind == RoomKind.Combat).ToList();
+
+        Assert.All(combatRooms, room => Assert.InRange(
+            names.Count(name => name == room.Name) / (float)names.Count, 0.8f / combatRooms.Count, 1.2f / combatRooms.Count));
     }
 
     // Each way to join a room: through a shared wall, through a corridor, and with every kind of loop.
