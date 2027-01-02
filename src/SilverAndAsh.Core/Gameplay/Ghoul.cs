@@ -39,6 +39,7 @@ public sealed partial class Ghoul : IEnemy
     private readonly int _recoverTicks;
     private readonly float _attackCosine;
     private readonly EnemySteering _steering;
+    private readonly Approach _approach;
     private readonly Surrounding _surrounding;
     private readonly int _experience;
     private readonly VariantBalance? _variant;
@@ -91,6 +92,7 @@ public sealed partial class Ghoul : IEnemy
         _steering = new EnemySteering(
             BodySizes.Ghoul.Radius * _body, BodySizes.Ghoul.Height * _body, balance.Player.Gravity,
             SimulationClock.SecondsToTicks(_ghoul.RepathTime));
+        _approach = new Approach(_steering, BodySizes.Ghoul.Radius * _body, BodySizes.Ghoul.Height * _body);
         _surrounding = new Surrounding(balance.Surround, _attackReach, SimulationClock.SecondsToTicks(Surrounding.StraightTime));
         MaxHealth = _variant is null ? _ghoul.MaxHealth : EnemyVariants.Scaled(_ghoul.MaxHealth, _variant.HealthFactor);
         _attackDamage = _variant is null ? _ghoul.AttackDamage : EnemyVariants.Scaled(_ghoul.AttackDamage, _variant.DamageFactor);
@@ -227,6 +229,8 @@ public sealed partial class Ghoul : IEnemy
     internal void PlaceAt(Vector3 position) => Position = position;
 
     void IEnemy.PlaceAt(Vector3 position) => PlaceAt(position);
+
+    (int X, int Z)? IEnemy.WaitingCell => _approach.WaitingCell;
 
     bool IEnemy.HasNoticed(Player player) => ReferenceEquals(_target, player) || (_alerted && _target is null);
 
@@ -545,9 +549,14 @@ public sealed partial class Ghoul : IEnemy
     private void Crawl(Level level, Player target, IReadOnlyList<CylinderBody> obstacles, IEnumerable<IEnemy> others)
     {
         var ways = WaysIn(level);
-        var next = _steering.NextPoint(ways, level, Position, target.Position);
+        var next = _approach.Next(ways, level, Position, target, others);
         if (next is not { } point || EnemySteering.FlatDistance(Position, point) < 0.001f)
         {
+            if (_approach.Waits)
+            {
+                FaceTowards(target.Position);
+            }
+
             Stand(level, obstacles);
             return;
         }
@@ -566,7 +575,7 @@ public sealed partial class Ghoul : IEnemy
     // Where it heads for to come from another side than the others (issue #1816); null: it goes its usual way.
     private Vector3? TurnedAside(Level ways, Level level, Player target, IEnumerable<IEnemy> others)
     {
-        if (!ComesIntoReach(ways, level, Position, target))
+        if (_approach.WaitingCell is not null || !ComesIntoReach(ways, level, Position, target))
         {
             _surrounding.KeepStraight();
             return null;
