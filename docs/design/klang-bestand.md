@@ -19,10 +19,10 @@ Erster Schritt von #271 und erstes Abnahmekriterium von #1052. Stand: 2027-01-02
 | Donnerbüchse | `ShotFired`, SC:693 | `donnerbuechse-schuss` | A angenommen 25.12. | ja |
 | Pflockarmbrust, Schuss | `ShotFired`, SC:693 | `armbrust-schuss` | A gewählt 26.11. (#203) | ja |
 | Wurfmesser, Wurf | `ShotFired`, SC:693 | `wurfmesser-wurf` | A angenommen 28.11. (#204) | ja |
-| Nachladen beginnt (Pistole, Gewehr, Donnerbüchse teilen sich den Klang) | `ReloadStarted` GE:148, SC:694 | `p1-nachladen-start` | 33er-Probe | ja |
-| Nachladen fertig (dieselben drei) | `ReloadFinished` GE:158, SC:695 | `p1-nachladen-bereit` | 33er-Probe | ja |
+| Nachladen beginnt (Pistole, Gewehr, Donnerbüchse, Wurfmesser teilen sich den Klang) | `ReloadStarted` GE:148, SC:694 | `p1-nachladen-start` | 33er-Probe | ja |
+| Nachladen fertig (dieselben vier) | `ReloadFinished` GE:158, SC:695 | `p1-nachladen-bereit` | 33er-Probe | ja |
 | Nachladen Pflockarmbrust (ein Klang für den ganzen Vorgang) | `ReloadStarted`, SC:694 | `armbrust-nachladen` | B gewählt 26.11. | ja |
-| Nachladen abgebrochen | `ReloadCancelled` GE:155 | beendet den laufenden Klang, kein eigener | – | ja |
+| Nachladen abgebrochen (auch durch den Tod) | `ReloadCancelled` GE:155, `SoundCues.AddReloadStops` | nur die Pflockarmbrust bricht den laufenden Klang ab; bei den anderen vier klingt der Beginn-Klang aus, und „bereit“ entfällt | – | ja |
 | Kugel trifft Wand, Boden, Decke (Pistole, Gewehr, Donnerbüchse) | `BulletImpact` GE:188, SC:701 | **fehlt** | – | ja |
 | Pflock trifft Stein | `BulletImpact`, SC:701 | `armbrust-treffer-hart` | B gewählt 26.11. | ja |
 | Kugel trifft Ghul | `GhoulHit` GE:263, `TargetHitBy` GE:253, SC:699 (keine Zeile für Schusswaffen) | **fehlt** | – (ein Schmerzlaut des Ghuls ist am 30.12. abgelehnt, Abschnitt 4; zum Einschlag der Kugel gibt es kein Urteil) | ja |
@@ -43,18 +43,18 @@ Erster Schritt von #271 und erstes Abnahmekriterium von #1052. Stand: 2027-01-02
 | Aktion | Ereignis / Code | Klang | Urteil | Demo |
 |---|---|---|---|---|
 | Silberklinge, Schlag ins Leere | `MeleeSwung` GE:56, SC:698 | `p1-schwung-1..2` | 33er-Probe | ja |
-| Silberklinge, Treffer | `TargetHitBy`, SC:699 | `p1-treffer-1..3` | 33er-Probe | ja |
+| Silberklinge, Treffer (bei Fledermaus und Gorm ersetzt deren Treffer-Laut den der Klinge, ebenso bei Axt und Peitsche) | `TargetHitBy`, SC:699 | `p1-treffer-1..3` | 33er-Probe | ja |
 | Jagdaxt, Schlag | `MeleeSwung`, SC:698 | `axt-hieb` | C angenommen 20.11. (#201) | ja |
-| Jagdaxt, Treffer weich / hart | `TargetHitBy`, SC:699 | `axt-treffer-fleisch` / `axt-treffer-hart` | C / B angenommen 20.11. | ja |
+| Jagdaxt, Treffer weich (Gegner) / hart (Übungspuppe, Props) | `TargetHitBy`, SC:699; Props SC:861 | `axt-treffer-fleisch` / `axt-treffer-hart` | C / B angenommen 20.11. | ja |
 | Jagdaxt, Aufladen | `MeleeChargeStarted` GE:66, SC:1063 | `axt-aufladen` | B angenommen 20.11. | ja |
 | Peitsche, Schlag | `MeleeSwung`, SC:698 | `peitsche-schlag` | C angenommen 20.11. (#202) | ja |
-| Peitsche, Treffer weich / hart | `TargetHitBy`, SC:699 | `peitsche-treffer-fleisch` / `-hart` | B / C angenommen 20.11. | ja |
+| Peitsche, Treffer weich (Gegner) / hart (Übungspuppe, Props) | `TargetHitBy`, SC:699; Props SC:861 | `peitsche-treffer-fleisch` / `-hart` | B / C angenommen 20.11. | ja |
 | Peitsche, Aufladen | `MeleeChargeStarted`, SC:1063 | `peitsche-aufladen` | B angenommen 20.11. | ja |
 | Peitsche zieht heran | `MeleePulled` GE:88, SC:700 | `peitsche-heranziehen` | C angenommen 20.11. | ja |
 | Keule, Schlag | `MeleeSwung`, SC:697 („the club has no sound yet“) | **fehlt** | – | ja |
-| Keule, Treffer | `TargetHitBy`, SC:699 (keine Zeile) | **fehlt** | – | ja |
+| Keule, Treffer | `TargetHitBy`, SC:699 (keine Zeile) | **fehlt**; bei Fledermaus, Gorm und Skelett klingt deren Treffer-Laut, Ghul, Gruftwächter und Übungspuppe bleiben stumm | – | ja |
 | Aufladen Silberklinge und Keule | `MeleeChargeStarted`, SC:1063 (nur Axt und Peitsche) | **fehlt** | – | ja |
-| Aufladen stockt oder verfällt | `MeleeChargeStalled` GE:73, `MeleeChargeDropped` GE:79 | beendet bzw. begrenzt den Aufladeklang | – | ja |
+| Aufladen stockt oder verfällt | `MeleeChargeStalled` GE:73, `MeleeChargeDropped` GE:79 | stoppt den Aufladeklang von Axt und Peitsche, solange er noch nicht voll ist; kein eigener | – | ja |
 | Taumeln durch geladenen Schlag | `EnemyStaggered` GE:95 | **fehlt** („Nothing is heard or drawn from it yet“) | – | ja (#1052) |
 | Konter ausgelöst | `EnemyCountered` GE:104 | **fehlt**; Hörprobe vorgesehen (#1087) | – | ja (#1052) |
 | Konter kommt an, Gegner fliegt | `CounterLanded` GE:115 | **fehlt** | – | ja (#1052) |
@@ -95,7 +95,8 @@ Erster Schritt von #271 und erstes Abnahmekriterium von #1052. Stand: 2027-01-02
 | Ghul stirbt | `GhoulDied` GE:792, SC:716 | `p1-ghul-sterben`, `-2` | **endgültig**: 30.12. (#268) | ja |
 | Ghul kündigt Sprung an | `GhoulLeapAnnounced` GE:472, SC:718 | `ghul-sprung-ansage` | „B Rasseln“ 30.12., Abnahme 1843 am 31.12. (#1581) | ja |
 | Ghul schlägt zu (Treffer oder daneben) | `GhoulStruck` GE:466 | **fehlt** (ein Treffer löst nur den Schmerzlaut aus) | – | ja |
-| Ghul springt ab, bricht ab, landet | `GhoulLeapt` GE:475, `GhoulLeapBrokenOff` GE:481, `GhoulLeapLanded` GE:484 | **fehlt** | – | ja |
+| Ghul springt ab, landet | `GhoulLeapt` GE:475, `GhoulLeapLanded` GE:484 | **fehlt** | – | ja |
+| Ghul bricht den Sprung ab | `GhoulLeapBrokenOff` GE:481, `GhoulLeapSounds.cs` | blendet die Sprung-Ansage aus, kein eigener | – | ja |
 | Ghul geht und rennt | kein Ereignis | **fehlt** | – | ja |
 | Ghul wird getroffen (Schmerzlaut) | `GhoulHit` GE:263 | **bewusst ohne**; Nahkampf klingt über die Waffe, Schusswaffen siehe Abschnitt 1 | 30.12.: gefragt nach „ein kurzer Schmerzlaut?“, Antwort „Passt doch alles. Wozu ändern?“ (#268) | ja |
 | Fledermaus, Flügelschlag (bis 8 m, höchstens alle 0,25 s) | `BatFlapped` GE:828, SC:730 | `p1-fledermaus-flattern-1..2` | a angenommen 19.11.; zweite Spielart 33er-Probe | ja |
@@ -105,7 +106,7 @@ Erster Schritt von #271 und erstes Abnahmekriterium von #1052. Stand: 2027-01-02
 | Geschoss fliegt los | `ProjectileFired` GE:286 | **fehlt** eigener Flugklang (Spucken bzw. Skelett-Schuss klingen beim Abschuss) | – | ja |
 | Geschoss schlägt in Wand oder Boden ein | `ProjectileImpact` GE:296 | **fehlt** | – | ja |
 | Geschoss trifft den Spieler | `ProjectileHitPlayer` GE:289 | **fehlt** eigener Einschlag (Schmerzlaut kommt über `PlayerHit`) | – | ja |
-| Übungspuppe getroffen, fällt, steht auf | `DummyHit` GE:245, `DummyKnockedDown` GE:795, `DummyStoodUp` GE:798 | Nahkampf und Pflock: harter Treffer der Waffe; Fallen und Aufstehen **fehlt** | – | offen (nur in Test- und Musterräumen) |
+| Übungspuppe getroffen, fällt, steht auf | `DummyHit` GE:245, `DummyKnockedDown` GE:795, `DummyStoodUp` GE:798 | Klinge, Axt, Peitsche, Pflock, Messer: Treffer der Waffe; Keule, Pistole, Gewehr, Donnerbüchse, Fallen und Aufstehen: **fehlt** | – | offen (nur in Test- und Musterräumen) |
 
 ## 5. Gegner: Armbrust-Skelett, Gruftwächter, Gorm
 
@@ -166,15 +167,17 @@ Erster Schritt von #271 und erstes Abnahmekriterium von #1052. Stand: 2027-01-02
 
 | Aktion | Ereignis / Code | Klang | Urteil | Demo |
 |---|---|---|---|---|
-| Fass, große Kiste, Tisch, Bank zerbrechen | `PropBroken` GE:224, SC:773 | `bruch-holz-gross-1..4` | „Passen so“ 23.12. (#1458) | ja |
-| Mittlere und kleine Kiste, Stuhl, Eimer | `PropBroken`, SC:773 | `bruch-holz-klein-1..4` | 23.12. | ja |
+| Fass, große Kiste, Tisch, Bank zerbrechen | `PropBroken` GE:224, SC:773 | `bruch-holz-gross-1..4` | „Passen so“ 23.12. (#1458) nur für das Fass; große Kiste, Tisch, Bank: Zuordnung vorläufig, ungehört (SC:802–803) | ja |
+| Mittlere und kleine Kiste, Stuhl, Eimer | `PropBroken`, SC:773 | `bruch-holz-klein-1..4` | 23.12. für Stuhl und Eimer; die Kisten: Zuordnung vorläufig, ungehört (SC:802–803) | ja |
 | Urne, Krug | `PropBroken`, SC:773 | `bruch-ton-1..4` | 23.12. (Urne) | ja |
 | Kürbis | `PropBroken`, SC:773 | `bruch-weich-1..4` | 23.12. | ja |
 | Sargstapel, Stroh | `PropBroken`, SC:773 | `bruch-sargstapel-1..4`, `bruch-stroh-1..4` | „Sargstapel A, Strohbett B“ 24.12., Abnahme 1719/1740 am 27.12. (#1535) | ja |
 | Stein oder Ketten treffen | `PropStruck` GE:232, SC:775 | `treffer-stein-1..4` | „Steintreffer A“ 24.12.; Ketten ohne eigenen Klang, Abnahme 1719/1740 | ja |
 | Eisen treffen | `PropStruck`, SC:775 | `treffer-eisen-1..4` | „Eisentreffer A“ 24.12. | ja |
 | Strohbett oder Tuch treffen | `PropStruck`, SC:775 | `bruch-stroh-1..4` (geteilt mit dem Zerfallen) | 33er-Probe | ja |
-| Prop beschädigt (Tisch) mit Waffe | `PropDamaged` GE:214, SC:774 | Trefferklang der Waffe | – | ja |
+| Tisch oder Bank getroffen, noch nicht zerbrochen: Klinge, Axt, Peitsche | `PropDamaged` GE:214, SC:774 | Treffer der Waffe (Axt und Peitsche: hart) | – | ja |
+| Tisch oder Bank getroffen, noch nicht zerbrochen: Pflockarmbrust | `BulletImpact`, SC:701 (`PropDamaged` selbst stumm) | `armbrust-treffer-hart` | – | ja |
+| Tisch oder Bank getroffen, noch nicht zerbrochen: Pistole, Gewehr, Donnerbüchse, Keule, Wurfmesser | `PropDamaged`, SC:774; `StrikeKindFor` SC:861 | **fehlt** | – | ja |
 | Prop beschädigt durch Dash | `PropDamaged` (ohne Waffe), SC:774 | `bruch-holz-klein-1..4` (geteilt) | 33er-Probe | ja |
 | Prop fällt und landet | `PropFalling` GE:236, `PropLanded` GE:239 | **fehlt** (nur wenn dabei etwas zerbricht) | – | ja |
 | Brunnen: Wurf, Glück | `WellOfSiriusUsed` GE:354 SC:761, `WellOfSiriusGave` GE:361 SC:762 | `brunnen-wurf`, `brunnen-glueck` | angenommen 20.11. (#438) | nein |
@@ -218,7 +221,7 @@ Altar und Skills, die der ADR für die Demo nennt, sind noch nicht im Spiel und 
 | Titel | Hauptmenü | `musik-hauptmenue` | „b ist als Theme im Hauptmenü top. Bedarf später noch Überarbeitung.“ 17.11. | ja |
 | Katakomben | Räume außerhalb des Bosses | `musik-katakomben` | „Katakomben bleibt.“ 2.12. (#907) | ja |
 | Vorraum und Bossraum ohne Kampf | `WorldMusic.cs`, `PieceOfTheRoom` | `musik-boss` | „Das ältere stück sollte auch im vorraum beim teleporter laufen“ 19.12. (#1254) | ja |
-| Bosskampf | `WorldMusic.cs` | `musik-boss-r43` | angenommen 2.12., Ablauf „Passt so“ 20.12., „Der Gorm soundtrack passt jetzt.“ 25.12. | ja |
+| Bosskampf | `WorldMusic.cs` | `musik-boss-r43` | angenommen 2.12., Ablauf „Passt so“ 20.12., „Der Gorm soundtrack passt jetzt.“ 25.12. | ja: das Stück ist im Spiel, obwohl ADR 0013 „der neue Soundtrack (#907, pausiert)“ zum Vollspiel zählt |
 | Kampfmusik in normalen Räumen | `CombatWatch` meldet Kämpfe, es gibt keine Kampfspur | bewusst ohne | 30.12.: „Wir lassen erst mal die kampfmusik weg.“ (#1208) | ja |
 | Händler | `RunPart.Merchant`, wird von nichts gemeldet (`Music.cs` Zeile 44) | `musik-haendler` liegt bereit, **spielt nie** | als Grundlage behalten 2.12. | offen (#197) |
 | Endbildschirm | `SoundBoard.MusicFor`, SC:649–652 | gewollt still | – | ja |
@@ -228,34 +231,36 @@ Altar und Skills, die der ADR für die Demo nennt, sind noch nicht im Spiel und 
 Die Reihenfolge ist eine Schätzung aus dem Code (wie oft das Ereignis in einem Run vorkommt), kein Messwert.
 
 1. Kugel trifft Ghul: Pistole ist die Startwaffe, der Ghul der häufigste Gegner, der Treffer ist stumm (Gruftwächter ebenso, dort nicht in der Demo). Gemeint ist der Einschlag der Waffe, nicht ein Schmerzlaut des Ghuls; den hat der Mensch am 30.12. abgelehnt. Ob ein Einschlag darunter fällt, muss vor der Hörprobe gefragt werden.
-2. Kugel trifft Stein: jeder Fehlschuss.
+2. Kugel trifft Stein: jeder Fehlschuss. Ebenso stumm: Kugel, Keule und Wurfmesser in Tisch oder Bank, solange sie nicht zerbrechen.
 3. Keule: Schlag und Treffer, solange man sie trägt.
 4. Ghul im Angriff: Hieb, Absprung, Landung, Schritte.
-5. Waffe wechseln.
-6. Beute fällt (nach fast jedem Gegner).
+5. Waffe wechseln, Waffe beim Tausch zurücklassen.
+6. Nach fast jedem Gegner: Beute fällt, Erfahrung kommt an.
 7. Welle taucht auf (je Kampfraum).
-8. Konter, Taumeln, Aufprall geschleuderter Gegner, Aufladen von Klinge und Keule.
-9. Oberfläche: Segenswahl, Inventar, Karte.
-10. Statuseffekte.
-11. Gorm: Steine, Keule steckt, Haken am Stein, Rastklick, Schockwelle (einmal je Run, dort aber dicht).
-12. Spielertod, Run verloren, Run gewonnen, Treppe.
-13. Geschoss-Einschlag, Parieren, Prop fällt.
-14. Rissige Wand, verschlossene Tür, Aschenherz.
-15. Dauerklänge: Fackeln, Teleporter, Raumklang.
+8. Konter ausgelöst und angekommen, Taumeln, Aufprall geschleuderter Gegner, Aufladen von Klinge und Keule.
+9. Oberfläche: Segenswahl (Segen gewählt), Inventar, Karte.
+10. Statuseffekt kommt und läuft ab, Geheilt.
+11. Gorm: Steine, Keule steckt und kommt frei, Haken prallt an die Wand, Ziel rastet ein, Schockwelle (einmal je Run, dort aber dicht).
+12. Spielertod, Run verloren, Run gewonnen, Treppe fährt hoch und wird erstiegen.
+13. Geschoss fliegt, schlägt ein und trifft den Spieler, Parieren, Prop fällt und landet.
+14. Rissige Wand bröckelt und bricht, verschlossene Tür, Aschenherz.
+15. Dauerklänge und Untergrund: Fackeln, Teleporter in Ruhe, Raumklang, Schritte je Untergrund.
+16. Nur im Vollspiel: Gruftwächter Querhieb, Aufsteigen der Ghule, Beute vom Gürtel, Schritte (Kugeltreffer steht in Punkt 1).
+17. Im normalen Run nicht zu hören: Übungspuppe fällt und steht auf, Keule und Kugel auf die Puppe (nur Test- und Musterräume), Kiste steigt aus dem Boden (kommt in keinem Level vor).
 
 ### Vorschlag für Hörproben
 
 | Probe | Inhalt | Warum zusammen |
 |---|---|---|
-| A „Treffer“ | Kugel in Fleisch (nach Rückfrage, siehe Punkt 1), Kugel in Stein, Keule Schlag und Treffer | dieselbe Klangfamilie, alle gegen Pistolenschuss und Musik abzumischen |
+| A „Treffer“ | Kugel in Fleisch (nach Rückfrage, siehe Punkt 1), Kugel in Stein, Kugel, Keule und Messer in Tisch oder Bank, Keule Schlag und Treffer | dieselbe Klangfamilie, alle gegen Pistolenschuss und Musik abzumischen |
 | B „Ghul greift an“ | Hieb, Absprung, Landung, Schritte, Geschoss-Einschlag | Gegner-Warnungen müssen sich voneinander unterscheiden (Audio-Bibel, Regeln zu Ankündigungen) |
 | C „Kampfgefühl“ | Taumeln, Konter, Konter kommt an, Aufprall, Aufladen Klinge und Keule, Parieren | gehören in dieselbe Sekunde |
 | D „Gorm“ | Steine, Keule steckt und kommt frei, Haken am Stein, Rastklick | ein Kampf, ein Mix mit der Bossmusik |
-| E „Raum und Beute“ | Welle taucht auf, Beute fällt, rissige Wand, Treppe, verschlossene Tür | Ereignisse nach dem Kampf |
-| F „Oberfläche und Ende“ | Waffenwechsel, Segenswahl, Inventar, Karte, Tod, verloren, gewonnen | leise, trocken, ohne Welt |
+| E „Raum und Beute“ | Welle taucht auf, Beute fällt, Erfahrung, Geheilt, rissige Wand, Treppe, verschlossene Tür, Aschenherz | Ereignisse nach dem Kampf |
+| F „Oberfläche und Ende“ | Waffenwechsel und Zurücklassen, Segenswahl, Inventar, Karte, Tod, verloren, gewonnen | leise, trocken, ohne Welt |
 | G „Dauerklänge“ | Fackeln, Teleporter in Ruhe, Raumklang | Schleifen, nur im Spiel beurteilbar |
 
-Statuseffekte brauchen vorher eine Festlegung, ob sie überhaupt klingen sollen.
+Statuseffekte brauchen vorher eine Festlegung, ob sie überhaupt klingen sollen; Schritte je Untergrund brauchen zuerst den Untergrund im Ereignis. Gruftwächter (Punkt 16) kommt erst mit dem Vollspiel an die Reihe.
 
 ## Klangdateien, die niemand abspielt
 
@@ -271,14 +276,16 @@ Statuseffekte brauchen vorher eine Festlegung, ob sie überhaupt klingen sollen.
 |---|---|
 | `p1-aufheben-ausruestung` | Ausrüstung jeder Stufe, auch vampirische |
 | `p1-dash` | Dash in der Luft und Ausweichen am Boden |
-| `p1-nachladen-start`, `-bereit` | Pistole, Gewehr, Donnerbüchse |
+| `p1-nachladen-start`, `-bereit` | Pistole, Gewehr, Donnerbüchse, Wurfmesser |
 | `p1-tuer-oeffnen` | Holz-, Eisen- und Gittertür |
 | `p1-gorm-bruellen` | Brüllen der zweiten Phase und Ansage des Sturms (vorläufig) |
 | `p1-gorm-aufschlag` | Hammerschlag und Sturm in die Wand (vorläufig) |
 | `wurfmesser-treffer-stein` | Messer steckt im Stein, Messer prallt ab, jeder Angriff, der an einem Ziel abprallt, das gerade nichts annimmt |
 | `bruch-stroh-*` | Stroh zerfällt, Strohbett oder Tuch wird getroffen |
-| `bruch-holz-klein-*` | kleine Holzstücke zerbrechen, Dash beschädigt ein Prop (auch den Tisch) |
+| `bruch-holz-klein-*` | kleine Holzstücke zerbrechen, Dash beschädigt ein Prop (auch Tisch und Bank) |
 | `bruch-holz-gross-*` | Fass, große Kiste, Tisch, Bank |
 | `bruch-ton-*` | Urne und Krug |
 | `treffer-stein-*` | Stein und Ketten |
-| Trefferklang der Waffe | Gegner und beschädigte Props |
+| `armbrust-treffer-hart` | Pflock endet in Stein oder in einem Prop (auch Tisch und Bank), Pflock trifft die Übungspuppe |
+| `axt-treffer-hart`, `peitsche-treffer-hart` | Übungspuppe und Props |
+| Treffer von Klinge, Axt, Peitsche | Gegner und Props |
