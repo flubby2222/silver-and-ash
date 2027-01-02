@@ -233,7 +233,7 @@ internal sealed class FightMode
                 }
             }
 
-            Console.WriteLine($"WARDEN ROOMS {weapon}: {Wardens(weapon).Text()}");
+            Console.WriteLine(WardenLine(weapon, Wardens(weapon)));
             if (_experience.TryGetValue(weapon, out var gained))
             {
                 Console.WriteLine($"EXPERIENCE {weapon}: {gained.Text()}");
@@ -241,7 +241,10 @@ internal sealed class FightMode
         }
     }
 
-    /// <summary>The two lines about the fights of one weapon against Gorm; tools/fight-table.py passes over them.</summary>
+    /// <summary>The line about the rooms of the crypt warden of one weapon; tools/fight-table.py reads it.</summary>
+    public static string WardenLine(WeaponKind weapon, WardenRooms rooms) => $"WARDEN ROOMS {weapon}: {rooms.Text()}";
+
+    /// <summary>The two lines about the fights of one weapon against Gorm; tools/fight-table.py reads them.</summary>
     public static IEnumerable<string> BossLines(WeaponKind weapon, IReadOnlyList<BossFightTimes> fights) =>
         [$"GORM {weapon} {BossFightTimes.Header}", $"GORM {weapon} {BossFightTimes.Cells(fights)}"];
 
