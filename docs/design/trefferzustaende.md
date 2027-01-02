@@ -24,6 +24,8 @@ Issue [#1033](https://github.com/flubby2222/silver-and-ash/issues/1033), Einordn
 
 > **Nachtrag 2027-01-02 (Issue #1088, vorläufig):** Der Stun hat jetzt seine Schonzeit; die Zeile „Schonzeit“ der Tabelle vom 2026-12-24 ist für ihn damit überholt. Ein laufender Stun wird nie erneuert, und nach seinem Ende nimmt der Gegner 1,5 s lang keinen neuen an (`statusEffects.stun.graceSeconds`). Das gilt für jeden Gegner, den der Stun festhält, nicht für Gorm: Er wird nur verlangsamt (#1594). Das Taumeln und der Konter sind unverändert; eine Schonzeit sperrt nur denselben Zustand. Messung: [balancing.md](../balancing.md).
 
+> **Nachtrag 2027-01-02 (Issue #1036):** Welche Zustände auf welchen Gegner wirken, steht jetzt als Tabelle in `balance.json` unter `resistances`, je Gegnerart eine Zeile, gelesen an einer Stelle ([`Resistances.cs`](../../src/SilverAndAsh.Core/Gameplay/Resistances.cs)). Taumeln, Stun und Grabeskälte haben einen Anteil von 0 (wirkt nicht) bis 1 (wie bisher): bei Taumeln und Stun an der Dauer, bei der Grabeskälte an der Stärke der Verlangsamung. Flamme, Markierung und der Lebensraub als Waffeneffekt sind ja oder nein. Ausgeliefert wirkt alles wie bisher; die Gewichtsklassen und Gorms eigene Werte bleiben, wo sie sind, und seine Zeile kommt oben darauf. Nicht in der Tabelle: der Konter (er lässt immer die volle Zeit taumeln), das Zurückschleudern (Faktor je Gegner, `knockbackFactor` und `weight`) und der Lebensraub des Gegenstands. Ob ein Gegner künftig immun wird, entscheidet die Balancing-Runde: Messung und Vorschläge in [balancing.md](../balancing.md).
+
 **So ist das Dokument gebaut:**
 
 - **Teil A (Abschnitte 1 bis 3) ist im Code belegt.** Jede Aussage nennt die Datei. Was ich nicht gefunden habe, steht als „nicht gefunden“ da.

@@ -2763,3 +2763,46 @@ Nachher:
 ### Offen: Der Konter allein kann Angriffe ganz verhindern
 
 Im gleichmäßigen Takt kommen Ghul und Fledermaus gegen die halb geladene Peitsche, das Skelett gegen die voll geladene und der starke Ghul gegen die halb geladene Keule (0,6 je Minute) nicht mehr zum Angriff, **auch ganz ohne Stun**. Die längste Strecke am Stück bleibt dabei bei 1,1 s: Der Gegner handelt, aber jedes Ausholen wird gekontert. Das ist der Konter (#1087), nicht der Stun oder das Taumeln im Wechsel; an ihm ist hier nichts geändert. Wie viel davon mit menschlicher Streuung übrig bleibt, ist hier nicht gemessen.
+
+## Widerstände je Gegner (#1036)
+
+`balance.json` hat je Gegnerart eine Zeile im Block `resistances` (Ghul, starker Ghul, Fledermaus, Armbrust-Skelett, Gruftwächter, Gorm). `stagger`, `stun` und `graveChill` sind ein Anteil von 0 (wirkt nicht) bis 1 (voll): bei `stagger` und `stun` der Anteil der Dauer, bei `graveChill` der Anteil der Verlangsamung. `cleansingFlame`, `marked` und `leech` sind `true` oder `false`. Der Anteil kommt zu dem, was schon gilt, dazu: Gorms kurzes Taumeln mit 5 s Schonzeit (`stagger.boss`) und seine schwächere Verlangsamung (`statusEffects.stun.gormSlow`, `graveChill.gormSlow`) stehen weiter dort. Nicht in der Tabelle: das Taumeln durch den Konter (volle Dauer für jede Art), der Rückstoß (`knockbackFactor`) und der Lebensraub der Gegenstände.
+
+**Ausgeliefert steht überall 1 und `true`, das Spiel verhält sich wie vorher** (gemessen: `tools/core_vergleich.py` gleich in 21 Läufen und in 90 Zeilen über jeden Waffeneffekt an jeder Gegnerart; Balance-Report ohne Unterschied).
+
+### Vorschläge für die Balancing-Runde (nicht übernommen)
+
+Gemessen mit `tools/resistance-compare.cs`: ein Gegner gegen einen **stehenden** Spieler, der so oft angreift, wie die Waffe erlaubt; jede Waffe mit Effekt hat die Chance je Treffer einer epischen Waffe; 10 Seeds je Feld. Ghul und Fledermaus sterben dabei meist am ersten Treffer und fehlen. **Die Kampfdauer ist in allen Fassungen gleich** (Stun und Taumeln ändern keinen Schaden): starker Ghul 1,4 bis 6,2 s, Skelett 1,4 bis 4,5 s, Gruftwächter 37 bis 86 s, Gorm 86 bis 229 s. Es ändert sich, wie lange der Gegner außer Gefecht ist und was er deshalb austeilt.
+
+- **Große nur Taumeln:** `stun` 0 für starken Ghul, Skelett und Gruftwächter (der Wortlaut des Issues).
+- **Halb:** `stun` 0,5 für dieselben drei; Gorm `stun` und `graveChill` 0,5.
+- **Bosse immun:** Gorm `stagger`, `stun` und `graveChill` 0.
+
+Je Feld: Anteil der Zeit außer Gefecht in % / Angriffe, die der Gegner zu Ende bringt / Schaden am Spieler.
+
+| Gegner, Angriff | Heute | Große nur Taumeln | Halb |
+|---|---|---|---|
+| Gruftwächter, Gewehr (Stun) | 17 / 25,2 / 933 | 0 / 32,0 / 1190 | 10 / 27,6 / 1026 |
+| Gruftwächter, Klinge voll + Donnerbüchse (Stun) | 49 / 5,6 / 209 | 16 / 11,0 / 395 | 32 / 6,0 / 210 |
+| Gruftwächter, Peitsche getippt + Donnerbüchse (Stun) | 41 / 8,1 / 308 | 0 / 15,0 / 555 | 20 / 10,5 / 390 |
+| Starker Ghul, Gewehr (Stun) | 16 / 2,4 / 91 | 0 / 3,0 / 114 | 8 / 2,7 / 103 |
+| Starker Ghul, Klinge voll + Donnerbüchse (Stun) | 74 / 0,2 / 8 | 15 / 2,0 / 76 | 70 / 0,2 / 8 |
+| Starker Ghul, Peitsche getippt + Donnerbüchse (Stun) | 76 / 0,1 / 4 | 16 / 1,0 / 38 | 38 / 1,0 / 38 |
+| Skelett, Gewehr (Stun) | 16 / 1,0 / 20 | 0 / 1,0 / 20 | 8 / 1,0 / 20 |
+| Skelett, Klinge voll + Donnerbüchse (Stun) | 76 / 0,0 / 0 | 37 / 0,0 / 0 | 53 / 0,9 / 18 |
+| Skelett, Peitsche getippt + Donnerbüchse (Stun) | 82 / 0,1 / 2 | 17 / 1,0 / 20 | 41 / 0,6 / 12 |
+
+Gorm: Anteil der Zeit verlangsamt in %. Kampfdauer, Angriffe und Schaden sind gegen den stehenden Spieler in allen Fassungen gleich.
+
+| Gorm, Angriff | Heute | Halb | Bosse immun |
+|---|---|---|---|
+| Gewehr (Stun) | 19 | 10 | 0 |
+| Klinge voll + Donnerbüchse (Stun) | 67 | 33 | 0 |
+| Peitsche getippt + Donnerbüchse (Stun) | 69 | 35 | 0 |
+| Peitsche voll + Gewehr (Grabeskälte) | 68 | 68 (nur halb so stark) | 0 |
+
+Außer Gefecht ist Gorm heute nur durch das Taumeln (höchstens 4 % der Zeit, mit „Bosse immun“ 0).
+
+**Empfehlung:** Gorm nicht immun machen. Er lässt sich auch heute nicht festhalten (Test `Gorm_struck_over_and_over_is_never_held_for_good`), und die Immunität nähme nur die Verlangsamung weg. Für die großen Gegner ist „Große nur Taumeln“ ein großer Sprung (Gruftwächter gegen Peitsche und Donnerbüchse: fast doppelt so viele Angriffe, 555 statt 308 Schaden); wer ihn härter will, beginnt mit „Halb“ beim Gruftwächter. Wird eine Art gegen Stun immun, müssen die Kartentexte der Stun-Waffen es sagen.
+
+**Grenzen der Messung:** Der Spieler steht und weicht nicht aus; was die Verlangsamung einem Spieler nützt, der sich bewegt, ist nicht gemessen. Bei starkem Ghul und Skelett dauert der Kampf wenige Sekunden, ein Angriff mehr oder weniger verschiebt die Werte stark. Dass das Skelett mit halbem Stun gegen Klinge und Donnerbüchse häufiger schießt als ganz ohne (0,9 gegen 0,0), ist gemessen, die Ursache nicht untersucht.

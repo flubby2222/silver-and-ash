@@ -43,7 +43,7 @@ var balances = files.Select(file =>
 
 Setup[] setups =
 [
-    new("Club full (stagger only)", WeaponKind.Club, true, null, null),
+    new("Whip full (stagger only)", WeaponKind.Whip, true, null, null),
     new("Rifle (stun)", null, false, WeaponKind.Rifle, StatusKind.Stun),
     new("Blade full + Blunderbuss (stun)", WeaponKind.SilverBlade, true, WeaponKind.Blunderbuss, StatusKind.Stun),
     new("Whip tap + Blunderbuss (stun)", WeaponKind.Whip, false, WeaponKind.Blunderbuss, StatusKind.Stun),
