@@ -186,6 +186,14 @@ Ein Raum mit eigener Geschichte bekommt sie als Datei neben seiner Vorlage; das 
 - **Decke:** Gewölbeteile verdecken im Kampf nichts.
 - **Erde nur im Geheimraum** (Issue #1416): `secret/nook` ist in die Erde gegraben und mit Jochen und Brettern abgestützt, `secret/shrine` und alle anderen Räume bleiben aus Stein. Eine Kiste oder ein Prop steht dort nie an einem Ständer: Zwischen den Jochen sind rund 1,8 m frei, vor der Tür 2,5 m. Der Raum ist 4 m hoch (als einziger mit eigener `ceiling`-Zeile). Seine rissige Wand zeigt auch auf der Erdseite Stein, die Variante der Gegenseite: Rissige Platten aus Erde gibt es nicht (beides vorläufige Entscheidungen der Leitung).
 
+## Podeste: ein Weg für Bodengegner (Issue #1883)
+
+Vorläufige Entscheidung der Leitung vom 02.01.2027. **Jede Bodenfläche, auf die ein Spieler kommt, erreichen auch Bodengegner, und sie kommen von dort wieder zurück.** Sonst wäre man dort vor Ghul und Gruftwächter sicher.
+
+- **Beim Zeichnen:** Höher als eine Stufe (0,4 m) kommen Gegner nicht. Vor ein Podest `2` oder `3` gehören Stufen (`.123`), aus einer Grube führt für sie heute kein Weg.
+- **Prüfung:** `PodiumWayTests` geht mit der Wegsuche des Spiels über alle Vorlagen und nennt Raum und Zelle.
+- **Nicht geprüft:** Props und feste Ausstattung, auf die man springen kann, und ob ein Prop oder Körper eine Treppe für einen Gegner verstellt.
+
 ## Offene Punkte
 
 - **Eingangszone:** Ihre Größe ist noch nicht festgelegt; sie wird beim Bau der ersten Räume geklärt (#1012, #1408).
