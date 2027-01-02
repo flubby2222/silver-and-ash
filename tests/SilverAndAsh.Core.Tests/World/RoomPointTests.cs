@@ -295,6 +295,13 @@ public class RoomPointTests
     }
 
     [Fact]
+    public void Points_need_a_room()
+    {
+        Assert.Throws<ArgumentNullException>(() => RoomPoint.ForEnemies(null!));
+        Assert.Throws<ArgumentNullException>(() => RoomPoint.ForLoot(null!));
+    }
+
+    [Fact]
     public void Chests_stand_on_the_points_for_loot_and_another_seed_takes_another_one()
     {
         // One level, its chests drawn with twenty seeds - each twice.
