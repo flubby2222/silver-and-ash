@@ -24,8 +24,10 @@ public class ApproachTests
         return (world.Level, world.Player, new Approach(steering, Radius, 2.2f), steering);
     }
 
-    private static void HeadsFor(float x, Vector3? point) =>
-        Assert.Equal(0f, Vector3.Distance(new Vector3(x, 0f, 1f), Assert.NotNull(point)), 0.001f);
+    private static void HeadsFor(float x, Vector3? point) => HeadsFor(x, 0f, point);
+
+    private static void HeadsFor(float x, float y, Vector3? point) =>
+        Assert.Equal(0f, Vector3.Distance(new Vector3(x, y, 1f), Assert.NotNull(point)), 0.001f);
 
     [Fact]
     public void Where_a_way_leads_it_heads_for_the_player_and_never_waits()
@@ -109,5 +111,16 @@ public class ApproachTests
 
         Assert.Null(approach.Next(closed, closed, closed.CellCenter(0, 0), player));
         Assert.False(approach.Waits);
+    }
+
+    // A pit without a way out lies between them: down there it would be nearer to him, and caught.
+    [Fact]
+    public void Before_a_pit_it_could_not_leave_it_stops_at_the_edge()
+    {
+        var (level, player, approach, _) = RowOf(High, High, 0f, High, High);
+
+        HeadsFor(3.49f, High, approach.Next(level, level, level.CellCenter(0, 0), player));
+        Assert.Null(approach.Next(level, level, new Vector3(3.49f, High, 1f), player));
+        Assert.True(approach.Waits);
     }
 }
