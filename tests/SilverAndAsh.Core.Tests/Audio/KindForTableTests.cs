@@ -251,6 +251,8 @@ public class KindForTableTests
         TargetHitBy StakeCrossbow hard => CrossbowHardHit
         TargetHitBy ThrowingKnives => -
         TargetHitBy ThrowingKnives hard => -
+        TargetHitBy AshNova => -
+        TargetHitBy AshNova hard => -
         PlayerStepped Left => StepLeft
         PlayerStepped Right => StepRight
         PickupTaken BloodVial => BloodVialTaken

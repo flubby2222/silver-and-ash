@@ -587,6 +587,31 @@ public sealed record SkillsBalance
 {
     /// <summary>A player gains a skill point on every level that is a multiple of this (3: levels 3, 6, 9 ...).</summary>
     public int LevelsPerPoint { get; init; } = 3;
+
+    /// <summary>How many skills an altar offers to choose from (fewer while fewer are built, issue #513).</summary>
+    public int Offered { get; init; } = 3;
+
+    /// <summary>The skill Ash Nova (issue #513).</summary>
+    public AshNovaBalance AshNova { get; init; } = new();
+}
+
+/// <summary>Ash Nova (issue #513): a ring of ash around the player.</summary>
+public sealed record AshNovaBalance
+{
+    /// <summary>Metres from the middle of the player's body to the surface of a target the ring still reaches.</summary>
+    public float Radius { get; init; } = 4f;
+
+    /// <summary>Damage on every target in the ring, before the damage rules (boons, combo, marked, guard).</summary>
+    public int Damage { get; init; } = 30;
+
+    /// <summary>Metres an enemy is pushed, times its own factor, at most the share of its weight class; 0 = no push.</summary>
+    public float Knockback { get; init; } = 2f;
+
+    /// <summary>Seconds the push takes.</summary>
+    public float KnockbackTime { get; init; } = 0.25f;
+
+    /// <summary>Seconds until the skill can be set off again.</summary>
+    public float Cooldown { get; init; } = 10f;
 }
 
 /// <summary>Status effects that enemies carry for a while (issue #504): one section per kind.</summary>

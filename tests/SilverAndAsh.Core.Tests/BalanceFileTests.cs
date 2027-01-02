@@ -177,6 +177,16 @@ public class BalanceFileTests
     }
 
     [Fact]
+    public void Ash_Nova_may_do_no_damage_or_no_push_with_zero_from_the_file()
+    {
+        // Issue #513: "0 = not at all" is promised in balance.json for the push; without damage the ring only pushes.
+        var off = BalanceFile.Parse("""{ "skills": { "ashNova": { "damage": 0, "knockback": 0 } } }""");
+
+        Assert.Empty(off.Warnings);
+        Assert.Equal((0, 0f), (off.Balance.Skills.AshNova.Damage, off.Balance.Skills.AshNova.Knockback));
+    }
+
+    [Fact]
     public void The_ranged_put_away_buffer_may_be_switched_off_with_zero_but_never_be_negative()
     {
         // Issue #1146: "0 = off" is promised in balance.json.
@@ -386,6 +396,7 @@ public class BalanceFileTests
     [InlineData("hearing", "maxPan")]
     [InlineData("well", "waterRange")]
     [InlineData("skills", "levelsPerPoint")]
+    [InlineData("skills", "offered")]
     [InlineData("gorm", "chargeWindUp")]
     [InlineData("gorm", "chargeSpeed")]
     [InlineData("gorm", "chargeRange")]
@@ -456,6 +467,12 @@ public class BalanceFileTests
     [InlineData("""{ "statusEffects": { "leech": { "share": 1.01 } } }""", "statusEffects.leech.share")]
     [InlineData("""{ "statusEffects": { "leech": { "share": 3 } } }""", "statusEffects.leech.share")]
     [InlineData("""{ "skills": { "levelsPerPoint": 21 } }""", "skills.levelsPerPoint")]
+    [InlineData("""{ "skills": { "offered": 4 } }""", "skills.offered")]
+    [InlineData("""{ "skills": { "ashNova": { "radius": 21 } } }""", "skills.ashNova.radius")]
+    [InlineData("""{ "skills": { "ashNova": { "damage": 1001 } } }""", "skills.ashNova.damage")]
+    [InlineData("""{ "skills": { "ashNova": { "knockback": 11 } } }""", "skills.ashNova.knockback")]
+    [InlineData("""{ "skills": { "ashNova": { "knockbackTime": 3 } } }""", "skills.ashNova.knockbackTime")]
+    [InlineData("""{ "skills": { "ashNova": { "cooldown": 601 } } }""", "skills.ashNova.cooldown")]
     [InlineData("""{ "statusEffects": { "weaponShare": 1.5 } }""", "statusEffects.weaponShare")]
     [InlineData("""{ "statusEffects": { "weaponHitChance": { "common": 1.1 } } }""", "statusEffects.weaponHitChance.common")]
     [InlineData("""{ "statusEffects": { "weaponHitChance": { "rare": 2 } } }""", "statusEffects.weaponHitChance.rare")]

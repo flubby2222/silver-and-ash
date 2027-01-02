@@ -88,6 +88,9 @@ public enum SeedStream
 
     /// <summary>When a stronger ghoul leaps (<c>WorldBuilder.Figures</c>, issue #1581); every ghoul gets a seed of its own from it.</summary>
     Leaps,
+
+    /// <summary>Which skills an altar offers (<c>GameWorld</c>, issue #513); every player gets a seed of their own from it.</summary>
+    Skills,
 }
 
 /// <summary>
@@ -129,6 +132,7 @@ public static class SeedStreams
         SeedStream.Wardens => (seed * 4691) ^ 0x3A4D_1518,
         SeedStream.Summons => (seed * 7027) ^ 0x6C0D_1567,
         SeedStream.Leaps => (seed * 5639) ^ 0x1EA9_1581,
+        SeedStream.Skills => (seed * 6221) ^ 0x2C1D_0513,
         _ => throw new ArgumentOutOfRangeException(nameof(stream), stream, "No such seed stream."),
     });
 

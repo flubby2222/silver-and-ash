@@ -26,6 +26,12 @@ public enum Weapon
 
     /// <summary>The throwing knives (issue #204).</summary>
     ThrowingKnives,
+
+    /// <summary>
+    /// Not a weapon in hand: the ring of the skill Ash Nova (issue #513). Its damage counts for the player who set it
+    /// off; no zone bonus and no charge apply to it.
+    /// </summary>
+    AshNova,
 }
 
 /// <summary>How damage reaches a target (issue #771): a blow or shot, or the pulse of a flame.</summary>

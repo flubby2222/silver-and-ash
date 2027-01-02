@@ -64,6 +64,7 @@ public static class BalanceFile
         "items.huntersBootsSpeed", "items.ironFlaskHeal", "items.silverRosaryHeal", "items.quickdrawHolsterReload",
         "items.huntersEyeCritDamage", "items.leech.share",
         "ghoul.knockbackFactor", "bat.knockbackFactor", "variants.ghoul.knockbackFactor",   // 0 = stands firm (issue #1023)
+        "skills.ashNova.damage", "skills.ashNova.knockback",   // 0 = only the push, or no push (issue #513)
         "cryptWarden.summonMax", "cryptWarden.summonFirstHitDelay",   // 0 = it calls nobody, its ghouls strike at once (issue #1567)
         "cryptWarden.woundBlowMargin",   // 0 = a blow must be aimed at the wound itself (issue #1802)
         "cryptWarden.knockbackFactor", "weight.heavyKnockbackMax", "counter.knockback",   // 0 = no push; a counter still breaks the attack off (issue #1087)
@@ -223,6 +224,12 @@ public static class BalanceFile
         ["statusEffects.weaponHitChance.legendary"] = 1,
         ["statusEffects.weaponHitChance.vampiric"] = 1,
         ["skills.levelsPerPoint"] = 20,
+        ["skills.offered"] = 3,   // the window of the altar has three places (issue #513)
+        ["skills.ashNova.radius"] = 20,
+        ["skills.ashNova.damage"] = 1000,
+        ["skills.ashNova.knockback"] = 10,
+        ["skills.ashNova.knockbackTime"] = 2,
+        ["skills.ashNova.cooldown"] = 600,
         ["hitShake.dealt.light.radians"] = 0.2,   // about 11 degrees: more would be no shake but a jerk (issue #1021)
         ["hitShake.dealt.heavy.radians"] = 0.2,
         ["hitShake.taken.light.radians"] = 0.2,

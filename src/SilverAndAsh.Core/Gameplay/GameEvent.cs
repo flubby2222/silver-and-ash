@@ -437,6 +437,15 @@ public sealed record ComboEnded(int PlayerId, int Hits, ComboEnd Reason) : GameE
 /// </summary>
 public sealed record SkillPointGained(int PlayerId, int Points) : GameEvent;
 
+/// <summary>Player <paramref name="PlayerId"/> chose <paramref name="Skill"/> at an Ash Altar and paid a skill point for it (issue #513).</summary>
+public sealed record AltarChoice(int PlayerId, SkillKind Skill) : GameEvent, IPlayerSound;
+
+/// <summary>
+/// Player <paramref name="PlayerId"/> set off their skill <paramref name="Skill"/> where <see cref="GameEvent.Place"/> says
+/// they stand (issue #513). What it hits is told after it.
+/// </summary>
+public sealed record SkillUsed(int PlayerId, SkillKind Skill) : GameEvent, IPlayerSound;
+
 /// <summary>Player <paramref name="PlayerId"/> chose <paramref name="Boon"/> after a level up.</summary>
 public sealed record BoonChosen(int PlayerId, Boon Boon) : GameEvent;
 

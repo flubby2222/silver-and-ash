@@ -538,6 +538,7 @@ public sealed partial class Player
         var taken = Math.Min(damage, CannotDie ? Health - 1 : Health);
         Health -= taken;
         events.Add(new PlayerHit(Id, taken));
+        CloseAltar();   // a hit takes the eyes off the altar (issue #513)
         if (IsDead && !BreakAshenHeart(events))
         {
             events.Add(new PlayerDied(Id));

@@ -2619,3 +2619,16 @@ Stellschraube, nicht geändert: Soll Legendary häufiger sein, bekommen die vers
 - **Niedrige Decke:** Unter 3,5 bis 4 m stößt man beim Sprung von einem hohen Prop an und weicht dem Ghul nicht mehr aus. Betroffen ist nur das Geheimversteck (4 m, Urne und Kerzenständer); die Räume sind 6 m hoch, in den Gängen stehen keine Props.
 
 Stellschraube: `raisedStand.reach` 0 schaltet die Regel ab; 1,1 ließe Kistenstapel und Stuhl wieder sicher sein.
+
+## Ash Nova, der erste Skill (#513, vorläufig)
+
+Erster Eintrag der Skill-Tabelle, Werte aus dem Skill-Entwurf ([design/skills-entwurf.md](design/skills-entwurf.md), Abschnitt 2). **Heute wirkt nichts davon im Spiel:** Der Altarraum (#511) fehlt, niemand kann den Skill lernen. Deshalb keine Bot-Messung.
+
+| Wert in `balance.json` | | |
+|---|---|---|
+| `skills.offered` | 3 | Skills, die ein Altar zur Wahl stellt (höchstens 3) |
+| `skills.ashNova.radius` | 4 | m von der Körpermitte des Spielers bis zur Oberfläche eines Ziels |
+| `skills.ashNova.damage` | 30 | Grundschaden je Ziel; Schadens-Boons, Combo, Markierung und die Deckung der Gruftwache wirken darauf |
+| `skills.ashNova.knockback` | 2 | m, mal Faktor des Gegners, schwere höchstens `weight.heavyKnockbackMax` davon |
+| `skills.ashNova.knockbackTime` | 0,25 | s, die der Stoß dauert |
+| `skills.ashNova.cooldown` | 10 | s bis zum nächsten Auslösen |

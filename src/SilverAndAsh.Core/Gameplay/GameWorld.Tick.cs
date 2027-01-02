@@ -109,7 +109,7 @@ public sealed partial class GameWorld
     /// </summary>
     private bool IsWaitingForTheFight(IEnemy enemy) => ReferenceEquals(enemy, _gorm) && _asleep.Contains(enemy.Id);
 
-    /// <summary>What <paramref name="player"/> does to the world around them: interact, travel, enter rooms, unlock teleporters.</summary>
+    /// <summary>What <paramref name="player"/> does to the world around them: interact, travel, enter rooms, unlock teleporters, use skills.</summary>
     private void UseTheWorld(Player player, PlayerInput input)
     {
         if (input.Interact)
@@ -121,6 +121,7 @@ public sealed partial class GameWorld
         TravelFromMap(player, input.TeleportTo is null ? input.TravelFromMapTo : null);
         EnterRooms(player);
         UnlockTeleporters(player);
+        UseSkills(player, input);
     }
 
     /// <summary>Every blow and every shot <paramref name="player"/> made in this tick hits what it hits.</summary>

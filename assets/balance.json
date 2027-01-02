@@ -720,7 +720,15 @@
   },
 
   "skills": {                           // skill points to learn skills with (issue #502)
-    "levelsPerPoint": 3                 // a point on every level that is a multiple of this (3: levels 3, 6, 9 ...); at most 20
+    "levelsPerPoint": 3,                // a point on every level that is a multiple of this (3: levels 3, 6, 9 ...); at most 20
+    "offered": 3,                       // skills an altar offers to choose from (fewer while fewer are built, issue #513); at most 3
+    "ashNova": {                        // a ring of ash around the player, set off with the skill button (issue #513)
+      "radius": 4,                      // m from the middle of the player's body to the surface of a target; at most 20
+      "damage": 30,                     // on every target in the ring; at most 1000
+      "knockback": 2,                   // m an enemy is pushed, times its knockbackFactor, a heavy one at most weight.heavyKnockbackMax of it; 0 = not at all; at most 10
+      "knockbackTime": 0.25,            // s the push takes; at most 2
+      "cooldown": 10                    // s until it can be set off again; at most 600
+    }
   },
 
   "items": {                            // passive items, for the player who carries them (issue #195); 0 = no effect

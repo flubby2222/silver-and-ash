@@ -43,11 +43,19 @@ namespace SilverAndAsh.Core.Input;
 /// The teleporter chosen on the map to travel to, in the one tick after the choice was made; null for none. Works from
 /// anywhere, but under its own rules (<c>GameWorld.MapTravelBlockOf</c>, issue #980).
 /// </param>
+/// <param name="UseSkill">
+/// True in the tick the skill button went down: sets off the skill learned at an altar (issue #513), if it is ready.
+/// </param>
+/// <param name="ChooseSkill">
+/// The skill chosen in the window of the Ash Altar, in the one tick after the choice was made; null for none. Counts only
+/// while the window is open (<see cref="Gameplay.Player.IsAtAltar"/>) and the skill is on offer.
+/// </param>
 public readonly record struct PlayerInput(
     Vector2 Move, Vector2 Look, bool Jump, bool Dash = false, bool Melee = false, bool Shoot = false,
     Gameplay.Boon? ChooseBoon = null, bool Interact = false, bool Paused = false, bool Reload = false,
     int? SelectSlot = null, int CycleSlot = 0, Gameplay.MenuKey? PressMenu = null,
-    int? TeleportTo = null, bool PlainPace = false, int? TravelFromMapTo = null)
+    int? TeleportTo = null, bool PlainPace = false, int? TravelFromMapTo = null,
+    bool UseSkill = false, Gameplay.SkillKind? ChooseSkill = null)
 {
     /// <summary>No input at all.</summary>
     public static PlayerInput None { get; } = new(Vector2.Zero, Vector2.Zero, false);
