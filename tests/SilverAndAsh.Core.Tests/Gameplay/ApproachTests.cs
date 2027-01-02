@@ -86,10 +86,12 @@ public class ApproachTests
         var stands = new Vector3(7.5f, 0f, 1f);
         Assert.Null(approach.Next(level, level, stands, player));
         Assert.True(approach.Waits);
+        Assert.Equal((3, 0), approach.WaitingCell);
 
         player.PlaceAt(level.CellCenter(1, 0));
         Assert.Equal(player.Position, approach.Next(level, level, stands, player));
         Assert.False(approach.Waits);
+        Assert.Null(approach.WaitingCell);   // free for the others again
     }
 
     // At the side of some steps its middle hangs over the floor below. From there the way would begin down there again.
