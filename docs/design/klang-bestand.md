@@ -22,7 +22,7 @@ Erster Schritt von #271 und erstes Abnahmekriterium von #1052. Stand: 2027-01-02
 | Nachladen beginnt (Pistole, Gewehr, Donnerbüchse, Wurfmesser teilen sich den Klang) | `ReloadStarted` GE:148, SC:694 | `p1-nachladen-start` | 33er-Probe | ja |
 | Nachladen fertig (dieselben vier) | `ReloadFinished` GE:158, SC:695 | `p1-nachladen-bereit` | 33er-Probe | ja |
 | Nachladen Pflockarmbrust (ein Klang für den ganzen Vorgang) | `ReloadStarted`, SC:694 | `armbrust-nachladen` | B gewählt 26.11. | ja |
-| Nachladen abgebrochen (auch durch den Tod) | `ReloadCancelled` GE:155, `SoundCues.AddReloadStops` | nur die Pflockarmbrust bricht den laufenden Klang ab; bei den anderen vier klingt der Beginn-Klang aus, und „bereit“ entfällt | – | ja |
+| Nachladen abgebrochen | `ReloadCancelled` GE:155, `SoundCues.AddReloadStops` | nur die Pflockarmbrust bricht den laufenden Klang ab; bei den anderen vier klingt der Beginn-Klang aus, und „bereit“ entfällt. Beim Tod kommt kein `ReloadCancelled`: Die Pflockarmbrust verstummt auch dann (über `PlayerDied`), bei den anderen vier erklingt „bereit“ trotzdem noch | – | ja |
 | Kugel trifft Wand, Boden, Decke (Pistole, Gewehr, Donnerbüchse) | `BulletImpact` GE:188, SC:701 | **fehlt** | – | ja |
 | Pflock trifft Stein | `BulletImpact`, SC:701 | `armbrust-treffer-hart` | B gewählt 26.11. | ja |
 | Kugel trifft Ghul | `GhoulHit` GE:263, `TargetHitBy` GE:253, SC:699 (keine Zeile für Schusswaffen) | **fehlt** | – (ein Schmerzlaut des Ghuls ist am 30.12. abgelehnt, Abschnitt 4; zum Einschlag der Kugel gibt es kein Urteil) | ja |
