@@ -332,6 +332,31 @@ public class RoomPointTests
         }
     }
 
+    /// <summary>A combat room is never empty: without any budget one enemy comes, a ghoul, or a bat where no ghouls come.</summary>
+    [Theory]
+    [InlineData(1f, false)]
+    [InlineData(0f, true)]
+    public void Without_any_budget_the_one_enemy_of_a_room_stands_on_a_point_of_its_kind(float ghoulWeight, bool flies)
+    {
+        var poor = Difficulty with
+        {
+            BudgetNear = 0, BudgetFar = 0, BudgetBoss = 0,
+            GhoulWeightNear = ghoulWeight, GhoulWeightFar = ghoulWeight, BatWeightNear = 1f, BatWeightFar = 1f,
+        };
+        for (var seed = 0; seed < 10; seed++)
+        {
+            var layout = LevelGenerator.Generate(Templates, seed, Balance.Default.Layout);
+            var placed = EnemyPlacement.Populate(layout, poor);
+            var rooms = layout.Rooms.Where(room => room.Kind == RoomKind.Combat).ToList();
+            var points = rooms.SelectMany(room => flies ? room.BatSlots : room.GhoulSlots).ToHashSet();
+
+            var enemies = flies ? InTheAir(placed) : OnTheGround(placed);
+            Assert.Equal(rooms.Count, enemies.Count);
+            Assert.Empty(flies ? OnTheGround(placed) : InTheAir(placed));
+            Assert.All(enemies, cell => Assert.Contains(cell, points));
+        }
+    }
+
     [Fact]
     public void Points_need_a_room()
     {
