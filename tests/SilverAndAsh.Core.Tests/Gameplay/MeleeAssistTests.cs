@@ -34,6 +34,11 @@ public class MeleeAssistTests
         MeleeAssist = new MeleeAssistBalance { ExtraAngle = ExtraAngle, ExtraRange = ExtraRange },
     };
 
+    // Each half alone: neither number may hang on the other one.
+    private static readonly Balance AngleOnly = Off with { MeleeAssist = new MeleeAssistBalance { ExtraAngle = ExtraAngle } };
+
+    private static readonly Balance ReachOnly = Off with { MeleeAssist = new MeleeAssistBalance { ExtraRange = ExtraRange } };
+
     private static MeleeBalance Blade => Balance.Default.Blade;
 
     [Fact]
@@ -52,13 +57,13 @@ public class MeleeAssistTests
     }
 
     [Theory]
-    [InlineData(5f, 1f, true)]
-    [InlineData(5f, -1f, true)]
+    [InlineData(7f, 1f, true)]
+    [InlineData(7f, -1f, true)]
     [InlineData(15f, 1f, false)]
     [InlineData(15f, -1f, false)]
     public void Switched_on_it_takes_an_enemy_just_beside_the_cone_and_none_further_out(float outside, float side, bool hit)
     {
-        var world = World(Open, On, 1);
+        var world = World(Open, AngleOnly, 1);
         Beside(world, 0, outside * side);
 
         Swing(world, Vector3.UnitZ);
@@ -71,7 +76,7 @@ public class MeleeAssistTests
     [InlineData(0.6f, false)]
     public void Switched_on_it_takes_an_enemy_just_beyond_the_reach_and_none_further_out(float beyond, bool hit)
     {
-        var world = World(Open, On, 1);
+        var world = World(Open, ReachOnly, 1);
         var radius = world.CrossbowSkeletons[0].Body.Radius;
         world.CrossbowSkeletons[0].PlaceAt(Feet + new Vector3(0f, 0f, Blade.Range + radius + beyond));
 
