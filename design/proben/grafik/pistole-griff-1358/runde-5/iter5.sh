@@ -1,11 +1,11 @@
 #!/bin/bash
 # Aufruf: iter5.sh <name> <GRIP x,y,z> <SCHULTER x,y,z>
 # Baut Hand und Pistole neu, kopiert die glbs NUR lokal nach assets/models (nie committen), setzt PistolGrip und PistolGripShoulder
-# in WeaponPose.cs, baut das Spiel und fotografiert Ruhe, Schuss, Mitte des Nachladens in <Scratchpad>/<name>.
+# in WeaponPose.cs, baut das Spiel und fotografiert Ruhe, Schuss, Mitte des Nachladens in tmp/griff/<name>.
 set -e
 cd /d/Game/.claude/worktrees/agent-a6f80de9dcbb28d5f
 N=$1; GR=$2; SH=$3
-SP="C:/Users/flubb/AppData/Local/Temp/claude/8a186033b8f54103/e74fc0eb-927f-4bb0-a86e-2f0ca92aa8fb/scratchpad"
+SP="$PWD/tmp/griff"
 R=design/proben/grafik/pistole-griff-1358
 GRIP=$GR SCHULTER=$SH "/d/Program Files/Blender Foundation/Blender 5.3/blender.exe" --background --python $R/hand_runde5.py 2>&1 | grep -E "^H4|Traceback|Error" | grep -E "Handgelenk|unter 0|Dreiecke|Trace|Error"
 cp $R/runde-5/D5/pistol.glb $R/runde-5/D5/pistol_hand.glb assets/models/
