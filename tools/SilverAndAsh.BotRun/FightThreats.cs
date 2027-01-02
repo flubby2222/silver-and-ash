@@ -121,9 +121,19 @@ internal sealed class FightThreats(GameWorld world, Balance balance, float react
         if (warden.IsAnnouncingRing && Notices(warden, ThreatKind.Ring))
         {
             var ring = new StrikeZone(Flat(warden.Position), warden.RingRadius, Vector2.UnitY, -1f);
-            var clear = warden.Position.Y + values.RingHeight - Floor(player) + 0.1f;
-            dangers.Add(new BlowDanger(ring, (1f - warden.RingProgress) * values.RingWindUpTime, clear));
+            dangers.Add(new BlowDanger(ring, (1f - warden.RingProgress) * values.RingWindUpTime, RingClearAbove(warden, player)));
         }
+    }
+
+    // So high above the floor it stands on the feet have to be to get over the ring (issue #1780, RaisedStand): above the
+    // warden's floor, and above what the player stands on or has jumped off - unless that is too high up for the warden to
+    // reach. Whoever stands is hit, on a step as on the floor.
+    private float RingClearAbove(CryptWarden warden, Player player)
+    {
+        var floor = warden.Position.Y;
+        var stood = CoreInternals.LastStoodAt(player);
+        var from = stood - floor <= balance.RaisedStand.Reach ? MathF.Max(stood, floor) : floor;
+        return from + balance.CryptWarden.RingHeight - Floor(player) + 0.1f;
     }
 
     // A bat dives at the spot where the player stood when it screeched: the bot remembers where that was.
