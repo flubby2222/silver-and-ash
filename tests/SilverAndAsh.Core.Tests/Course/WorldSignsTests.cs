@@ -69,7 +69,8 @@ public class WorldSignsTests
 
     /// <summary>
     /// The bug of PR #728: the photos of the course build their world themselves, not through <c>--course</c>, and lost
-    /// their signs. Each of them must show the sign of its station.
+    /// their signs. The world of each of them must carry the sign of its station. Whether the sign is in the picture is
+    /// another matter (CourseStationPhotoTests): <c>course-1-arms-row</c> stands too near its row to show one.
     /// </summary>
     [Theory]
     [InlineData("course-1-arms", "1 - Arms")]
@@ -79,7 +80,7 @@ public class WorldSignsTests
     [InlineData("course-4-portcullis", "4 - Portcullis")]
     [InlineData("course-5-teleporter", "5 - Teleporter")]
     [InlineData("course-6-boss", "6 - Boss")]
-    public void Each_photo_of_the_course_shows_the_sign_of_its_station(string scene, string sign)
+    public void The_world_of_each_course_photo_carries_the_sign_of_its_station(string scene, string sign)
     {
         var studio = new PhotoStudio(RoomTemplateParser.LoadAll(RepositoryFiles.Find("assets/rooms")), Balance.Default);
 

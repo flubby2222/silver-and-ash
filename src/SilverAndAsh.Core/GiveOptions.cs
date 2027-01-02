@@ -99,12 +99,18 @@ public static class GiveOptions
     /// the world. It goes through the world (<see cref="GameWorld.Give"/>, issue #483), so each piece arrives as if taken
     /// from the floor with F: an item among the items, a ranged weapon into the first free ranged place. Without one - and
     /// a melee weapon always - it swaps with the one in the hand, which then lies at the player's feet, as on the floor
-    /// (issue #1576).
+    /// (issue #1576). A run that got a piece this way does not go into the run log (issue #722,
+    /// <see cref="RunLog.AppendRun"/>).
     /// </summary>
     public static GameWorld GiveTo(GameWorld world, IReadOnlyList<Equipment> give, IReadOnlyDictionary<WeaponKind, StatusKind>? effects = null)
     {
         ArgumentNullException.ThrowIfNull(world);
         ArgumentNullException.ThrowIfNull(give);
+        if (give.Count > 0)
+        {
+            world.Statistics.MarkGiftedStart();
+        }
+
         foreach (var piece in give)
         {
             foreach (var player in world.Players)

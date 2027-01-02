@@ -364,7 +364,7 @@ internal sealed class RunSession
     }
 
     // One line per run that ended or was left, in the local run log and the technical log. A test world (showroom,
-    // test course, room preview) is no run: Core leaves it out of the run log.
+    // test course, room preview) and a run with --give are no normal run: Core leaves them out of the run log.
     public void WriteRun(RunSummary run)
     {
         var line = run.ToLogLine(DateTimeOffset.Now);

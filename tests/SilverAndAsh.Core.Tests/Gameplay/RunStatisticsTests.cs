@@ -494,6 +494,35 @@ public sealed class RunStatisticsTests : IDisposable
     }
 
     [Fact]
+    public void A_run_that_got_pieces_with_give_never_reaches_the_run_log()
+    {
+        // Issue #722: as Program.cs composes it - the pieces of the options given to the new world - and the run then left.
+        var options = LaunchOptions.Parse(["--give", "club"]);
+        var world = GiveOptions.GiveTo(new GameWorld(LevelParser.Parse(Hall), 77, Balance.Default), options.Give!, options.GiveEffects);
+        world.Tick(PlayerInput.None);
+        var line = world.TakeLeaveSummary()!.ToLogLine(DateTimeOffset.Now);
+        var path = Path.Combine(_folder, "runs.log");
+
+        Assert.False(world.IsTestWorld);
+        Assert.True(RunLog.AppendRun(path, world, line));
+
+        Assert.False(File.Exists(path));
+    }
+
+    [Fact]
+    public void A_run_that_was_given_nothing_stays_a_normal_run()
+    {
+        var world = GiveOptions.GiveTo(new GameWorld(LevelParser.Parse(Hall), 77, Balance.Default), []);
+        world.Tick(PlayerInput.None);
+        var line = world.TakeLeaveSummary()!.ToLogLine(DateTimeOffset.Now);
+        var path = Path.Combine(_folder, "runs.log");
+
+        Assert.True(RunLog.AppendRun(path, world, line));
+
+        Assert.Equal([line], File.ReadAllLines(path));
+    }
+
+    [Fact]
     public void Outside_the_core_a_run_reaches_the_log_only_through_AppendRun()
     {
         // Issue #722: the game must not write a line around the test-world rule of AppendRun.

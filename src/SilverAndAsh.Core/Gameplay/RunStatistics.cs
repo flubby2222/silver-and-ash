@@ -61,6 +61,15 @@ public sealed class RunStatistics
 
     private bool _bossFightOn;
 
+    /// <summary>
+    /// True once pieces were handed to the run for a try (<c>--give</c>, <see cref="GiveOptions.GiveTo"/>, issue #722):
+    /// it is then no run the balancing round may count, and <see cref="RunLog.AppendRun"/> leaves it out.
+    /// </summary>
+    internal bool StartedWithGifts { get; private set; }
+
+    /// <summary>Says that pieces were handed to the run from outside the game (<see cref="StartedWithGifts"/>).</summary>
+    internal void MarkGiftedStart() => StartedWithGifts = true;
+
     /// <summary>One more tick of the run (and of the boss fight, while it is on).</summary>
     public void AddTick()
     {
@@ -208,13 +217,14 @@ public static class RunLog
 
     /// <summary>
     /// Adds <paramref name="line"/>, the end of a run in <paramref name="world"/>, to the log at <paramref name="path"/> -
-    /// unless <paramref name="world"/> is a test world (<see cref="GameWorld.IsTestWorld"/>): a player who cannot die and
-    /// carries every weapon, or who plays one room on its own (<see cref="RoomPreview"/>, issue #754), plays no run the
-    /// balancing round may count, so nothing is written. False only if writing failed.
+    /// unless it is no normal run, which the balancing round may not count; then nothing is written. No normal run are a
+    /// test world (<see cref="GameWorld.IsTestWorld"/>: a player who cannot die and carries every weapon, or who plays one
+    /// room on its own, <see cref="RoomPreview"/>, issue #754) and a run that got pieces handed out for a try
+    /// (<c>--give</c>, <see cref="RunStatistics.StartedWithGifts"/>, issue #722). False only if writing failed.
     /// </summary>
     public static bool AppendRun(string path, GameWorld world, string line)
     {
         ArgumentNullException.ThrowIfNull(world);
-        return world.IsTestWorld || Append(path, line);
+        return world.IsTestWorld || world.Statistics.StartedWithGifts || Append(path, line);
     }
 }

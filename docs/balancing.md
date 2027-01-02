@@ -107,7 +107,7 @@ Die Ausgabe nennt je **gewonnen**, **verloren**, **beendet** (beides zusammen) u
 - **Gezählt wird Spielzeit,** also ohne Titel, Esc-Menü und Endbildschirm.
 - **Gewonnen** heißt: Gorm besiegt und die Treppe hinaufgestiegen; dort endet auch die Demo (Entscheidung in #967).
 - **Abgebrochen** heißt: zurück zum Titel, Spiel geschlossen oder mit F5 neu gestartet, bevor der Lauf zu Ende war. Solche Läufe stehen erst seit #963 in der Datei. Stürzt das Spiel ab oder wird der Prozess beendet, entsteht keine Zeile.
-- **Alte Läufe mischen alte Stände:** mit `-Seit` auf den Stand einschränken, den man messen will. Auch Läufe der Testversion mit `--give` oder `--level` stehen in der Datei.
+- **Alte Läufe mischen alte Stände:** mit `-Seit` auf den Stand einschränken, den man messen will. Von der Testversion stehen auch Läufe mit `--level` (ein fest gebautes Level statt Ebene 0, die Zeile endet mit `room -`), mit `--seed` und mit `--speed` in der Datei; Läufe mit `--course`, mit `--room` (auch mit `--no-enemies`) und mit `--give` stehen nicht darin (`--give` seit #722, ältere solche Zeilen sind nicht zu erkennen).
 - Je Zeile stehen seit #963 am Ende `ticks` (60 je Sekunde) und `room` (Raum-Vorlage, in der der Lauf endete; `-` ohne Räume).
 
 ## Balancing-Runden

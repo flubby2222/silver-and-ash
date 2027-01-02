@@ -4,6 +4,7 @@ using SilverAndAsh.Core.Gameplay;
 using SilverAndAsh.Core.Photos;
 using SilverAndAsh.Core.Presentation;
 using SilverAndAsh.Core.Showroom;
+using SilverAndAsh.Core.Tests.Presentation;
 using SilverAndAsh.Core.World;
 
 namespace SilverAndAsh.Core.Tests.Photos;
@@ -65,8 +66,47 @@ public class CourseStationPhotoTests
         return Vector3.Dot(d, world.Player.View.FlatRight) / depth / (tanV * Aspect);
     }
 
-    // Where the player's hands begin, down the picture (see DownThePicture): below 60 % of its height.
+    // The limit for what must stay clear of the player's hands, down the picture (see DownThePicture): 60 % of its height.
+    // A round value with room above the gloves, whose highest point on the photo is worked out from the models in
+    // The_limit_for_the_hands_lies_above_both_gloves (issue #746). The weapons do not count: the blade reaches higher.
     private const float HandsTop = 0.2f;
+
+    /// <summary>
+    /// The highest point of the two gloves (the cuffs with their hands) on the photo <paramref name="scene"/>, down the
+    /// picture: both arms posed from the checked-in models as the game draws them (DrawnHands), after the scene's ticks.
+    /// </summary>
+    private static float GlovesTop(string scene)
+    {
+        var studio = new PhotoStudio(RoomTemplateParser.LoadAll(RepositoryFiles.Find("assets/rooms")), Balance.Default);
+        var setup = PhotoScenes.Find(scene)!.Build(studio);
+        var hands = new HandsMotion(setup.World.Player.Id);
+        setup.Run(() =>
+        {
+            foreach (var gameEvent in setup.World.Events)
+            {
+                hands.OnEvent(gameEvent);
+            }
+
+            hands.Step(SimulationClock.SecondsPerTick, setup.World.Player);
+        });
+
+        var drawn = new DrawnHands();
+        drawn.Ranged(hands);
+        var right = drawn.Arm.CuffBox()[1];
+        drawn.Melee(hands);
+        var left = drawn.Arm.CuffBox()[1];
+        return (MathF.Min(right, left) / (CameraFrame.PictureHeight / 2f)) - 1f; // CuffBox is in pixels from the top
+    }
+
+    [Fact]
+    public void The_limit_for_the_hands_lies_above_both_gloves()
+    {
+        var gloves = GlovesTop("course-1-arms-row");
+
+        Assert.True(HandsTop <= gloves, $"The gloves begin at {gloves}, above the limit of {HandsTop}.");
+        // A limit far above the gloves would ask more of the camera stand than "above the hands" does.
+        Assert.True(gloves - HandsTop < 0.25f, $"The gloves begin at {gloves}, far below the limit of {HandsTop}: say anew where the limit comes from.");
+    }
 
     /// <summary>Where a point lies down the picture: -1 at the top edge, 0 in the middle, 1 at the bottom edge.</summary>
     private static float DownThePicture(GameWorld world, Vector3 point)
@@ -211,15 +251,21 @@ public class CourseStationPhotoTests
     [MemberData(nameof(Shots))]
     public void A_camera_stand_moves_along_when_a_station_before_it_gets_wider(string name, int index)
     {
-        // Issue #736: the stands are given from the corner of their station, not in world metres.
+        // Issue #736: the stands are given from the corner of their station, not in world metres. What lies west of the
+        // station grows by two cells: the first station - or, for the first station itself, an empty one of one cell and
+        // its wall put in front of it (issue #746: widening it alone moved nothing and said nothing).
         var shot = ShotNamed(name);
-        var wider = TestCourse.Stations.Select((station, i) => i == 0 ? station with { Width = station.Width + 2 } : station).ToList();
+        var wider = index == 0
+            ? [new CourseStation("Empty", RoomKind.Start, 1, _ => { }), .. TestCourse.Stations]
+            : TestCourse.Stations.Select((station, i) => i == 0 ? station with { Width = station.Width + 2 } : station).ToList();
         var widerCourse = TestCourse.Build(PhotoStudio.Seed, Balance.Default, wider);
+        var widerIndex = index == 0 ? 1 : index;
 
         var before = CourseScenes.FeetOf(Course.Stations[index], shot);
-        var after = CourseScenes.FeetOf(widerCourse.Stations[index], shot);
+        var after = CourseScenes.FeetOf(widerCourse.Stations[widerIndex], shot);
 
-        var moved = index == 0 ? 0f : 2 * Level.CellSize;
+        var moved = 2 * Level.CellSize;
+        Assert.Equal(TestCourse.Stations[index].Name, widerCourse.Stations[widerIndex].TemplateName.Split(" - ")[1]);
         Assert.Equal(before.X + moved, after.X, 3);
         Assert.Equal(before.Z, after.Z, 3);
     }
@@ -341,8 +387,8 @@ public class CourseStationPhotoTests
     [Fact]
     public void The_scenes_with_awake_ghouls_are_taken_at_once_and_the_others_after_the_name_has_faded()
     {
-        // Settling an awake ghoul for 215 ticks lets it walk up to the camera; scenes 2 and 3 therefore stand at once and
-        // keep the sign above the faint ghost of the name.
+        // Settling an awake ghoul for 215 ticks lets it walk up to the camera; scenes 2 and 3 therefore stand at once: the
+        // name of the level has only begun to fade in (under 6 %), faint behind the sign of scene 2, not to be seen in scene 3.
         Assert.Equal(1, Taken("course-2-columns").Ran);
         Assert.Equal(1, Taken("course-3-cracked-wall").Ran);
         Assert.True(Taken("course-1-arms").Ran >= CourseScenes.BannerTicks);
