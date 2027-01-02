@@ -162,7 +162,7 @@ dotnet run --project src/SilverAndAsh.Game -- --bench ghoul-4m --hidden
 | `menu-levelup-late` | dasselbe spät im Lauf: Level 5 → 6 bringt einen Skillpunkt, frühere Boons verändern die Werte |
 | `menu-travel` | wie `teleporter-hint`, dazu die offene Zielwahl (T): Karte, gewähltes Ziel und Knopf „Travel“ |
 | `menu-travel-sealed` | die Zielwahl mit einem Boss-Tor-Teleporter in einem versiegelten Kampfraum, dessen Gegner leben (wie im Koop, wenn ein anderer Spieler dort kämpft): das Ziel steht als „Room sealed“ da. Seit dem Vorraum (Issue #565) steht dieser Teleporter in echten Ebenen nie in einem Kampfraum; die Szene setzt ihn dafür in den Kampfraum vor dem Vorraum (erster Seed ohne Gang davor) |
-| `menu-travel-seed14`, `menu-travel-seed23` | die Zielwahl auf den Ebenen mit Seed 14 und 23: dort lagen Ortsnamen auf der Legende bzw. aufeinander (Issue #1606) |
+| `menu-travel-seed31`, `menu-travel-seed37` | die Zielwahl auf den Ebenen mit Seed 31 und 37: dort lägen Ortsnamen ohne das Ausweichen auf der Legende bzw. aufeinander (Issue #1606; seit den Räumen aus #1011 andere Seeds als zuvor) |
 | `model-probe-4m`, `model-probe-10m` | ein einzelnes Ziel auf leerem Boden aus 4 m / 10 m – für Modelle unter Spielbedingungen |
 | `stairs-4m`, `stairs-10m` | die Wendeltreppe im Bossraum der Ebene 0 nach Gorms Tod (Issue #300): Gorm stirbt vor dem ersten Tick, die Treppe steigt wie im Spiel auf; das Bild entsteht, sobald sie steht und ihre Lampe leuchtet, aus 4 m bzw. 10 m vom Fuß, mit Blick auf ihre halbe Höhe |
 | `stairs-hole`, `stairs-in-hole` | das Loch im Gewölbe von Gorms Halle von unten (Issue #1813): vor dem Kampf mit Blick in Ring und Schacht, und mit der stehenden Treppe darin |

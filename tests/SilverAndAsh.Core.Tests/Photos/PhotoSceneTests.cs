@@ -36,8 +36,8 @@ public class PhotoSceneTests
     [InlineData("menu-quit", PhotoMenu.Quit)]
     [InlineData("menu-travel", PhotoMenu.Travel)]
     [InlineData("menu-travel-sealed", PhotoMenu.Travel)]
-    [InlineData("menu-travel-seed14", PhotoMenu.Travel)]
-    [InlineData("menu-travel-seed23", PhotoMenu.Travel)]
+    [InlineData("menu-travel-seed31", PhotoMenu.Travel)]
+    [InlineData("menu-travel-seed37", PhotoMenu.Travel)]
     [InlineData("menu-levelup", PhotoMenu.LevelUp)]
     [InlineData("menu-levelup-late", PhotoMenu.LevelUp)]
     [InlineData("menu-levelup-equipment", PhotoMenu.LevelUp)]
@@ -148,7 +148,7 @@ public class PhotoSceneTests
             "showroom-c-room", "stairs-4m", "stairs-10m", "well-ready", "well-spent", "well-hint", "well-poor", "well-gift", "well-spent-2m", "well-ready-10m", "well-spent-10m",
             "teleporter-locked-3m", "teleporter-unlocked-3m", "teleporter-locked-10m", "teleporter-unlocked-10m",
             "stairs-hole", "stairs-in-hole", // issue #1813
-            "teleporter-in-use", "teleporter-hint", "menu-travel", "menu-travel-sealed", "menu-travel-seed14", "menu-travel-seed23", "room-antechamber",
+            "teleporter-in-use", "teleporter-hint", "menu-travel", "menu-travel-sealed", "menu-travel-seed31", "menu-travel-seed37", "room-antechamber",
             "equipment-rifle", "equipment-swap", "equipment-common", "equipment-rare", "equipment-epic", "equipment-legendary", "equipment-vampiric", "equipment-axe", "equipment-blade", "equipment-crossbow", "menu-levelup-equipment", "equipment-taken-epic", "equipment-taken-vampiric",
             "effect-card-marked", "effect-card-flame", "effect-card-chill", "effect-card-stun", "effect-card-leech", "effect-inventory", "effect-hud", "effect-hud-2", "effect-taken", "effect-room", // issue #1580
             "menu-title", "menu-pause", "menu-settings", "menu-settings-gif", "menu-quit", "menu-sample", "menu-end", "menu-levelup", "menu-levelup-late",
