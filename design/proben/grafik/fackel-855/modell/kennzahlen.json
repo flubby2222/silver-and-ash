@@ -1,0 +1,63 @@
+[
+ {
+  "atlas": [
+   64,
+   64
+  ],
+  "ppm": 64.0,
+  "name": "fackel_a",
+  "masse": [
+   0.21,
+   0.68,
+   0.33
+  ],
+  "unten": 1.597,
+  "dreiecke": 312,
+  "knoten": {
+   "body": 312
+  },
+  "farben": 21,
+  "flamme": [
+   0.0,
+   2.254,
+   0.252
+  ],
+  "licht": [
+   0.0,
+   2.354,
+   0.252
+  ],
+  "auskragung": 0.329
+ },
+ {
+  "atlas": [
+   64,
+   64
+  ],
+  "ppm": 60.14,
+  "name": "fackel_b",
+  "masse": [
+   0.3,
+   0.65,
+   0.33
+  ],
+  "unten": 1.69,
+  "dreiecke": 364,
+  "knoten": {
+   "body": 328,
+   "glow": 36
+  },
+  "farben": 20,
+  "flamme": [
+   0.0,
+   2.14,
+   0.198
+  ],
+  "licht": [
+   0.0,
+   2.24,
+   0.198
+  ],
+  "auskragung": 0.328
+ }
+]
