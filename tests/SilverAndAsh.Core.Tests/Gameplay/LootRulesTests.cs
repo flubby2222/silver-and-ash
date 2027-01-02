@@ -79,7 +79,7 @@ public class LootRulesTests
             Loot = Balance.Default.Loot with { GuaranteedWeapons = 0, GuaranteedItems = 0 },
         };
         var runs = Runs.Value.Select(run => (Run: run, SecretCounts: false))
-            .Concat(LootReport.Run(Templates, withoutGuarantee, 1, 60).Select(run => (Run: run, SecretCounts: true)))
+            .Concat(LootReport.Run(Templates, withoutGuarantee, 1, 60, withPropsAndWell: false).Select(run => (Run: run, SecretCounts: true)))
             .ToList();
         foreach (var (run, secretCounts) in runs)
         {

@@ -665,7 +665,8 @@
     },
     "stun": {                           // a stunned enemy stands still and attacks no more; a ghoul's wind-up breaks off (issue #509)
       "seconds": 1.5,                   // s a fresh stun lasts, on every enemy, Gorm too; at most 5 (provisional, #1594)
-      "gormSlow": 0.2                   // Gorm is not stopped, only walks this much slower; with a chill the stronger slow counts; below 1 (provisional, #1594)
+      "gormSlow": 0.2,                  // Gorm is not stopped, only walks this much slower; with a chill the stronger slow counts; below 1 (provisional, #1594)
+      "graceSeconds": 1.5               // s after a stun in which no new one takes hold; a running one is never renewed; not Gorm, who is only slowed; 0 to 60 (provisional, #1088)
     },
     "leech": {                          // heals the player who dealt the hit, at once, no duration (issue #510)
       "share": 0.05                     // share of the hit's damage that comes back as health (0.05 = 5 %); fractions are saved up; at most 1 (provisional, #1594)
