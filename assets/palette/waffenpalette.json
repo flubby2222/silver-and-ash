@@ -1,6 +1,6 @@
 {
  "name": "Silver & Ash, Waffenpalette",
- "stand": "2026-12-25",
+ "stand": "2027-01-01",
  "regeln": [
    "Waffen tragen nur Farben aus dieser Datei; die Hauptpalette, auch ihr blaues Eisen, gilt an Waffen nicht.",
    "Hand und Ärmel gehören nicht zur Waffe und zählen nicht mit.",
@@ -41,6 +41,11 @@
    "name": "Klingensilber",
    "farben": [[113, 113, 124], [135, 137, 148], [151, 153, 163], [161, 163, 173], [172, 175, 187], [187, 190, 201], [203, 207, 219], [228, 233, 246]],
    "verwendung": "Silberklingen und silberne Schneiden"
+  },
+  {
+   "name": "Waffe Brüniert",
+   "farben": [[61, 58, 66], [68, 57, 56]],
+   "verwendung": "Brüniertes Eisen (3d3a42: Lauf, Hahn und Batterie) und Rost auf brüniertem Eisen (443938: Lauf), an der Pistole gemessen"
   }
  ]
 }
