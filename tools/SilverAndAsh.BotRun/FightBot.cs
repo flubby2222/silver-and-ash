@@ -402,7 +402,7 @@ internal sealed partial class FightBot
 
     // The middle of the cell in front of a door (any side, but none of the room behind) that can be walked to from here.
     // Found once per door.
-    private Vector3? NearSide(Door door, RoomState? behind = null)
+    internal Vector3? NearSide(Door door, RoomState? behind = null)
     {
         if (_nearSides.TryGetValue(door.Id, out var known))
         {
