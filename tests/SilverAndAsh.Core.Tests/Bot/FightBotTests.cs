@@ -170,6 +170,23 @@ public class FightBotTests
         Assert.Equal(FightEnd.Died, first.End);
     }
 
+    // Side by side, the second run has started before the first one ends, so it cannot see what the first leaves on the
+    // mode at its end (review of PR 1898). The command line plays one seed after the other on one mode: this one does the
+    // same, with a single point of health so that both runs are short.
+    [Fact]
+    public void ARunAfterAnother_OnTheSameMode_RepeatsExactly()
+    {
+        var zero = new LevelZero(RoomTemplateParser.LoadAll(RepositoryFiles.Find("assets/rooms")));
+        var dying = Balance with { Player = Balance.Player with { MaxHealth = 1 } };
+        var mode = new FightMode { Balance = dying, Reactions = [0.5f] };
+
+        var first = mode.Fight(zero, 2, WeaponKind.Pistol, new Report());
+        var second = mode.Fight(zero, 2, WeaponKind.Pistol, new Report());
+
+        Assert.Equal(first, second);
+        Assert.Equal(FightEnd.Died, first.End);
+    }
+
     // The other way a run ends (issue #1514): the run is won, the player takes damage on the way, and it repeats as well.
     // Neither hangs on the seed: the same slow bot is hit in every one of the seeds 1 to 12, and it has more health than
     // anything takes from it. Gorm has little, so that the long fight at the end does not make the test long.
