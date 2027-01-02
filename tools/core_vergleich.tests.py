@@ -150,6 +150,14 @@ class AblaufTests(MitRepo):
         self.assertEqual(1, len(subprocess.run(["git", "-C", str(self.repo), "worktree", "list"],
                                                capture_output=True, text=True).stdout.splitlines()))
 
+    def test_equal_says_so_when_no_fine_mode_ran(self):
+        code, text = self.lauf("--modi", "boss,prints", "--seeds", "1")
+        self.assertEqual(v.GLEICH, code, text)
+        self.assertIn("Nur grobe Modi gelaufen", text)
+        code, text = self.lauf("--modi", "boss,fight", "--seeds", "1")
+        self.assertEqual(v.GLEICH, code, text)
+        self.assertNotIn("Nur grobe Modi", text)
+
     def test_changed_rule_on_disk_is_reported_with_seed_and_line(self):
         self.regel("neu")
         code, text = self.lauf("--modi", "boss", "--seeds", "1..2")
@@ -166,6 +174,7 @@ class AblaufTests(MitRepo):
         code, text = self.lauf("--modi", "prints", "--seeds", "1..30", "--setze", "player.leben=5")
         self.assertEqual(v.UNTERSCHIED, code, text)
         self.assertIn("prints seed 3, Zeile 3", text)
+        self.assertIn("assets 1", text)
         self.assertIn('"leben": 100', (self.repo / "assets/balance.json").read_text("utf-8"))
 
     def test_two_commits_without_a_checkout(self):
@@ -272,6 +281,27 @@ class AblaufTests(MitRepo):
         self.assertTrue((aufrufer / v.ARBEIT / v.BERICHT).is_file(), text)
         self.assertFalse((self.repo / "tmp").exists())
 
+    def test_a_mode_one_bot_does_not_know_is_refused_before_building(self):
+        datei = self.repo / "tools/SilverAndAsh.BotRun/BotModes.cs"
+        schreibe(datei, 'new("boss", x)\n')
+        self.commit("Bot nur mit boss")
+        schreibe(datei, 'new("boss", x)\nnew("neuermodus", y)\n')
+        code, text = self.lauf("--modi", "boss,neuermodus", "--seeds", "1")
+        self.assertEqual(v.FEHLER, code, text)
+        self.assertIn("Der Bot des Stands 'alt' kennt den Modus neuermodus nicht", text)
+        self.assertNotIn("gebaut in", text)
+        code, text = self.lauf("--modi", "boss,neuermodus", "--seeds", "1", "--bot", "neu")
+        self.assertEqual(v.GLEICH, code, text)
+
+    def test_all_modes_of_a_commit_are_read_from_that_commit(self):
+        datei = self.repo / "tools/SilverAndAsh.BotRun/BotModes.cs"
+        schreibe(datei, 'new("ausdemcommit", x)\n')
+        self.commit("neuer Modus")
+        schreibe(datei, 'new("vonderplatte", x)\n')
+        self.assertEqual("ausdemcommit", v.alle_modi(self.repo, v.aufloesen(self.repo, "HEAD"))[-1])
+        self.assertEqual("vonderplatte", v.alle_modi(self.repo)[-1])
+        self.assertEqual(list(v.MODI), v.alle_modi(self.repo, v.aufloesen(self.repo, "HEAD~1")))
+
     def test_help_ends_with_zero(self):
         code, text = self.lauf("--help")
         self.assertEqual(v.GLEICH, code, text)
@@ -280,7 +310,7 @@ class AblaufTests(MitRepo):
     def test_wrong_calls_end_with_the_error_code(self):
         for args in (["--modi", "all"], ["--seeds", "6..1"], ["--prozesse", "0"], ["--gibt-es-nicht"],
                      ["--setze", "player.nichts=1"], ["--alt", "gibt-es-nicht"], ["--", "--seeds", "1..2"],
-                     ["--", "--repo", "x"]):
+                     ["--", "--repo", "x"], ["--modi", "boss", "--waffe", "whip"]):
             with self.subTest(args):
                 code, text = self.lauf(*args)
                 self.assertEqual(v.FEHLER, code, text)
@@ -448,6 +478,21 @@ class EinzelteileTests(unittest.TestCase):
         self.assertEqual(200, sum(a.seeds for a in auftraege if a.modus == "prints"))
         self.assertEqual(7, v.plane_auftraege(["fight"], (7, 7), v.STANDARD)[0].von)
         self.assertEqual(6, len(v.plane_auftraege(["fight"])))
+
+    def test_stderr_and_the_exit_code_are_compared_too(self):
+        TMP.mkdir(exist_ok=True)
+        with tempfile.TemporaryDirectory(prefix="vergleich-test-", dir=TMP) as ordner:
+            def lauf(seite, fehler, code):
+                aus = Path(ordner) / f"{seite}.txt"
+                schreibe(aus, "gleiche Ausgabe\n")
+                schreibe(aus.with_suffix(".err"), fehler)
+                return v.Lauf(seite, "boss seed 1", [], Path(ordner) / seite, aus, (0, 1), None, code)
+
+            self.assertIsNone(v.vergleiche(lauf("alt", "warnung\n", 0), lauf("neu", "warnung\n", 0)))
+            abweichung = v.vergleiche(lauf("alt", "warnung\n", 0), lauf("neu", "andere\n", 0))
+            self.assertEqual([(2, "stderr: warnung", "stderr: andere")], abweichung.zeilen)
+            abweichung = v.vergleiche(lauf("alt", "", 0), lauf("neu", "", 1))
+            self.assertEqual([(2, "Exitcode 0", "Exitcode 1")], abweichung.zeilen)
 
     def test_a_long_line_shows_the_place_that_differs(self):
         zeile = "a" * 300 + "X" + "b" * 300

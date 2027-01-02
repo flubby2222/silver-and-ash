@@ -71,6 +71,9 @@ MODI = {
     "seeds": ((1, 200), 50),
 }
 MODUS_SONST = ((1, 6), 1)
+# Diese Modi geben Gemessenes aus (Zeiten, Pausen, grosse Zaehler) und bemerken auch kleine Aenderungen dort, wo sie
+# hinkommen. Die uebrigen zaehlen nur Ereignisse oder vergleichen Ebenen. Beleg: docs/bot-und-gegenprobe.md.
+FEIN = ("fight", "run", "stuck", "knives", "gorm")
 # Ohne --modi: Modus -> eigene Seeds (None: die aus MODI). "fight" nur mit einem Seed (aber jeder Waffe), er ist
 # bei weitem der teuerste Modus. Gemessene Zeiten: docs/bot-und-gegenprobe.md.
 STANDARD = {"fight": (1, 1), "prints": None, "boss": None, "death": None, "furnished": None, "hunt": None}
@@ -436,11 +439,37 @@ def plane_auftraege(modi, seeds=None, eigene=None):
     return auftraege
 
 
-def alle_modi(repo):
-    """Die Tabelle MODI und dazu jeder Modus, den BotModes.cs des Arbeitsstands sonst noch nennt."""
-    datei = repo / Path(BOT_PROJEKT).parent / "BotModes.cs"
-    genannt = re.findall(r'new\("([a-z]+)",', datei.read_text("utf-8-sig")) if datei.is_file() else []
+BOT_MODI = Path(BOT_PROJEKT).parent / "BotModes.cs"
+
+
+def genannte_modi(text):
+    return re.findall(r'new\("([a-z]+)",', text)
+
+
+def bot_modi(ordner):
+    """Die Modi, die der Bot unter 'ordner' laut BotModes.cs kennt; leer, wenn die Datei fehlt."""
+    datei = ordner / BOT_MODI
+    return genannte_modi(datei.read_text("utf-8-sig")) if datei.is_file() else []
+
+
+def alle_modi(repo, sha=None):
+    """Die Tabelle MODI und dazu jeder Modus, den der neue Stand (Commit 'sha', sonst die Platte) sonst noch nennt."""
+    if sha is None:
+        genannt = bot_modi(repo)
+    else:
+        pfad = BOT_MODI.as_posix()
+        genannt = genannte_modi(git(repo, "show", f"{sha}:{pfad}")) if git(repo, "ls-tree", sha, "--", pfad) else []
     return [*MODI, *(m for m in genannt if m not in MODI)]
+
+
+def pruefe_modi(seiten, auftraege):
+    """Vor dem Bauen: Kennt jeder Bot jeden gewaehlten Modus? Sonst scheiterte erst sein Lauf, womoeglich spaet."""
+    for name, seite in seiten.items():
+        kennt = bot_modi(seite)
+        fehlt = [m for m in dict.fromkeys(a.modus for a in auftraege) if kennt and m not in kennt]
+        if fehlt:
+            raise Fehler(f"Der Bot des Stands '{name}' kennt den Modus {', '.join(fehlt)} nicht "
+                         f"(er kennt: {', '.join(kennt)}).")
 
 
 def bot_kommando(seite, auftrag, waffe, zusatz=()):
@@ -641,7 +670,7 @@ def angaben(argv):
     p.add_argument("--bot", choices=("eigen", "alt", "neu"), default="eigen",
                    help="eigen: jeder Stand mit seinem Bot; alt/neu: beide mit dem Bot dieses Stands")
     p.add_argument("--setze", action="append", default=[], metavar="name=wert",
-                   help="Wert in balance.json nur im neuen Stand (in der Kopie) aendern, z. B. player.dashDistance=4")
+                   help="Wert in balance.json nur im neuen Stand (in der Kopie) aendern, z. B. ghoul.speed=4")
     p.add_argument("--frage", metavar="PROGRAMM", help="C#-Datei oder Ordner: Einzelfragen an beide Core.dll")
     p.add_argument("--bericht", help=f"Datei fuer die Einzelheiten (Standard: {ARBEIT.as_posix()}/{BERICHT})")
     p.add_argument("--zeitlimit", type=int, default=900, help="Sekunden je Lauf (Standard: 900)")
@@ -673,13 +702,15 @@ def vergleich(a):
         raise Fehler(f"--frage: keine C#-Datei unter {a.frage}.")
     if programm and (a.modi or a.seeds or a.waffe or a.bot != "eigen"):
         raise Fehler("--modi, --seeds, --waffe und --bot gelten fuer Bot-Laeufe, nicht fuer --frage.")
-    modi = alle_modi(repo) if a.modi == "alle" else [m for m in (a.modi or ",".join(STANDARD)).split(",") if m]
+    neu_sha = aufloesen(repo, a.neu) if a.neu else None
+    modi = alle_modi(repo, neu_sha) if a.modi == "alle" else [m for m in (a.modi or ",".join(STANDARD)).split(",") if m]
+    if a.waffe and "fight" not in modi:
+        raise Fehler("--waffe gilt nur fuer den Modus fight, der nicht in --modi steht.")
     seeds = seed_bereich(a.seeds) if a.seeds else None
     auftraege = [] if programm else plane_auftraege(modi, seeds, None if a.modi else STANDARD)
     if not programm and not auftraege:
         raise Fehler("Keine Laeufe: --modi ist leer.")
 
-    neu_sha = aufloesen(repo, a.neu) if a.neu else None
     stand_neu = neu_sha or aufloesen(repo, "HEAD")
     if a.alt == "merge-base":
         alt_sha = git(repo, "merge-base", "origin/main", stand_neu)
@@ -718,19 +749,21 @@ def _vergleich_in(a, repo, arbeit, gruppe, alt_sha, neu_sha, programm, auftraege
         exportiere_commit(repo, neu_sha, seiten["neu"])
     else:
         exportiere_arbeitsstand(repo, seiten["neu"])
+    if a.setze:
+        wende_setze_an(seiten["neu"], a.setze)
     zahlen = quellen_unterschiede(seiten["alt"], seiten["neu"])
     print("verschiedene Dateien: " + ", ".join(f"{k} {v}" for k, v in zahlen.items()))
-    if not any(zahlen.values()) and not a.setze:
+    if not any(zahlen.values()):
         print("Hinweis: Core, assets und Bot sind in beiden Staenden identisch - verglichen wird derselbe Code.")
     if zahlen["Bot"] and a.bot == "eigen" and not programm:
         print("Hinweis: Auch der Bot ist verschieden; Unterschiede koennen von ihm kommen (--bot alt oder neu).")
-    if a.setze:
-        wende_setze_an(seiten["neu"], a.setze)
     if a.bot != "eigen":
         quelle, ziel = (seiten["alt"], seiten["neu"]) if a.bot == "alt" else (seiten["neu"], seiten["alt"])
         bot = Path(BOT_PROJEKT).parent
         shutil.rmtree(ziel / bot, ignore_errors=True)
         shutil.copytree(quelle / bot, ziel / bot)
+    if not programm:
+        pruefe_modi(seiten, auftraege)
 
     start = time.monotonic()
     for name, seite in seiten.items():
@@ -787,6 +820,9 @@ def _vergleich_in(a, repo, arbeit, gruppe, alt_sha, neu_sha, programm, auftraege
 
     if not abweichungen:
         ergebnis = [f"gleich: {umfang}", *zusatz]
+        if not programm and not set(FEIN) & {auftrag.modus for auftrag in auftraege}:
+            ergebnis.append(f"Hinweis: Nur grobe Modi gelaufen - auch eine geaenderte Regel kann hier 'gleich' ergeben. "
+                            f"Fein messen: {', '.join(FEIN)}; sonst eigene Fragen (--frage).")
         schreibe_bericht(bericht, [*kopf, "", *ergebnis], [])
         print("\n".join(ergebnis))
         return GLEICH

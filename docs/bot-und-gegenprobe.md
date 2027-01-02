@@ -567,7 +567,22 @@ dotnet test tests/SilverAndAsh.Core.Tests -c Release --list-tests > tmp/neu.txt 
 python tools/diff-umbenennung.py tmp/alt.txt tmp/neu.txt
 ```
 
-Eine Liste ist die Ausgabe von `dotnet test --list-tests`, wie sie ist (es zählen die um vier Leerzeichen eingerückten Zeilen), oder eine Datei mit einem Namen je Zeile; UTF-8 und UTF-16 (`>` in PowerShell 5.1) gehen. Als umbenannt gilt ein Paar, wenn Methode und Argumente gleich sind und nur Klasse oder Namensraum wechseln, oder wenn Klasse und Argumente gleich sind und die meisten Wörter des Methodennamens. Das ist aus den Namen geschlossen, darum stehen beide da. Eine geänderte Datenzeile einer `Theory` erscheint als entfallen und neu. **Exit-Code:** `0` dieselben Tests, `1` Unterschiede, `2` kein Vergleich (Datei fehlt oder enthält keine Testnamen). Den alten Stand holt man wie oben unter [PR gegen `main` vergleichen](#pr-gegen-main-vergleichen).
+Eine Liste ist die Ausgabe von `dotnet test --list-tests`, wie sie ist (es zählen die um vier Leerzeichen eingerückten Zeilen), oder eine Datei mit einem Namen je Zeile; UTF-8 und UTF-16 (`>` in PowerShell 5.1) gehen. Als umbenannt gilt ein Paar, wenn Methode und Argumente gleich sind und nur Klasse oder Namensraum wechseln, oder wenn Klasse und Argumente gleich sind und die meisten Wörter des Methodennamens. Das ist aus den Namen geschlossen, darum stehen beide da. Eine geänderte Datenzeile einer `Theory` erscheint als entfallen und neu. **Exit-Code:** `0` dieselben Tests, `1` Unterschiede, `2` kein Vergleich (Datei fehlt oder enthält keine Testnamen).
+
+Die Liste des alten Stands braucht eine vollständige Kopie davon unter `tmp/`, ohne zweiten Worktree (`core_vergleich.py` hilft hier nicht, es kopiert `tests/` nicht). `design/` bleibt weg, es ist groß und wird dafür nicht gebraucht (Git Bash, aus dem eigenen Arbeitsordner):
+
+```
+git fetch origin
+mkdir -p tmp/alt
+git archive -o tmp/alt.tar origin/main -- . ":(exclude)design"
+tar -xf tmp/alt.tar -C tmp/alt
+dotnet test tmp/alt/tests/SilverAndAsh.Core.Tests -c Release --list-tests > tmp/alt.txt
+dotnet test tests/SilverAndAsh.Core.Tests -c Release --list-tests > tmp/neu.txt
+python tools/diff-umbenennung.py tmp/alt.txt tmp/neu.txt
+rm -rf tmp/alt tmp/alt.tar
+```
+
+Ist `main` seit dem Abzweigen weitergegangen, steht statt `origin/main` der gemeinsame Stand da (`git merge-base origin/main HEAD` nennt ihn).
 
 ### Den Bot gegenprüfen
 
@@ -641,7 +656,7 @@ gleich: 837 Laeufe (Modus x Seed: fight 1, prints 200, boss 6, death 6, furnishe
 ```
 
 ```
-UNTERSCHIED in 1 von 22 Auftraegen; verglichen: 837 Laeufe (...)
+UNTERSCHIED in 1 von 28 Auftraegen; verglichen: 837 Laeufe (...)
   fight seed 1, Zeile 1 (3 Zeilen verschieden):
     alt: seed 1 Pistol: LOST after ...
     neu: seed 1 Pistol: WON after ...
@@ -662,17 +677,33 @@ Die Einzelheiten stehen in `tmp/vergleich/bericht.txt` (höchstens 200 KB, je Au
 |---|---|
 | `--alt <commit>` | Vergleichsstand, Standard `origin/main`. `--alt merge-base` nimmt den gemeinsamen Stand mit `origin/main`: richtig, wenn `main` seit dem Abzweigen weitergegangen ist (das Werkzeug weist darauf hin). |
 | `--neu <commit>` | Statt des Arbeitsstands ein Commit, ohne Checkout. Einen PR prüfen: `git fetch origin pull/<nr>/head`, dann `--neu FETCH_HEAD --alt merge-base`. |
-| `--modi a,b` / `--modi alle` | Bot-Modi. Standard: `fight,prints,boss,death,furnished,hunt`, `fight` dabei nur mit Seed 1. `alle` nimmt jeden Modus des Bots, auch `fight`. |
+| `--modi a,b` / `--modi alle` | Bot-Modi. Standard: `fight,prints,boss,death,furnished,hunt`, `fight` dabei nur mit Seed 1. `alle` nimmt jeden Modus des Bots, auch `fight`. Kennt der Bot eines Stands einen davon nicht, endet der Aufruf vor dem Bauen mit `2`. |
 | `--seeds 1..20` | Seeds für alle gewählten Modi; sonst hat jeder Modus seine eigenen (Tabelle unten). |
-| `--waffe whip` | Nur diese Waffe im Modus `fight`. |
-| `-- <Schalter>` | Was hinter `--` steht, bekommt der Bot beider Stände, z. B. `--modi furnished -- --walk 12` oder `--modi fight -- --room all`. Der Bot lehnt Schalter ab, die nicht zum Modus passen (Exit-Code `2`). |
-| `--setze name=wert` | Ändert einen Wert der `balance.json` **nur in der Kopie des neuen Stands**, z. B. `--setze player.dashDistance=4` (mehrfach möglich). So fragt man „gleich wie vorher, wenn der neue Wert auf 0 steht?“, ohne eine Datei anzufassen. |
+| `--waffe whip` | Nur diese Waffe im Modus `fight`; ohne `fight` in `--modi` ein falscher Aufruf. |
+| `-- <Schalter>` | Was hinter `--` steht, bekommt der Bot beider Stände, z. B. `--modi furnished -- --walk 12` oder `--modi fight -- --room all`. Der Bot lehnt Schalter ab, die nicht zum Modus passen (Exit-Code `2`). Pfade darin (etwa `--hall <datei>`) gelten vom Ordner des jeweiligen Stands aus; für eine Datei unter `tmp/` den absoluten Pfad angeben. |
+| `--setze name=wert` | Ändert einen Wert der `balance.json` **nur in der Kopie des neuen Stands**, mehrfach möglich. So fragt man „gleich wie vorher, wenn der neue Wert auf 0 steht?“, ohne eine Datei anzufassen. Ob der Vergleich eine Änderung überhaupt bemerkt, zeigt `--modi fight --seeds 1 --setze ghoul.speed=4` (Ghul langsamer als die heutigen 5): `UNTERSCHIED`. |
 | `--bot alt` / `--bot neu` | Beide Stände mit demselben Bot spielen. Standard: jeder mit seinem eigenen; ändert der PR den Bot, weist das Werkzeug darauf hin. |
 | `--prozesse 2` | Läufe nebeneinander (Standard 2). Gebaut wird immer mit `-m:2`. |
 | `--zeitlimit 900` | Sekunden je Lauf. |
 | `--repo <ordner>` | Der Arbeitsstand eines anderen Ordners. Die Arbeitsdateien bleiben trotzdem unter `tmp/` des Ordners, aus dem der Aufruf kommt. |
 
-**Was „gleich“ heißt:** Auf den gefahrenen Wegen gab es keinen Unterschied, nicht mehr. Der Bot spielt jede Ebene immer gleich; was er nie erreicht, ist damit nicht belegt. Trifft kein Modus die geänderte Stelle, braucht es eigene Fragen.
+**Was „gleich“ heißt:** Die **Ausgaben des Bots** sind gleich, nicht mehr. Er spielt jede Ebene immer gleich; was er nie erreicht, ist damit nicht belegt. Und auch was er erreicht, fällt nur auf, wenn es sich in der Ausgabe zeigt: Manche Modi geben Gemessenes aus, andere nur, wie oft etwas geschah.
+
+Gemessen am 02.01.2027 mit `--modi alle` (`fight` nur Seed 1, sonst die Seeds der Tabelle unten), je einmal mit dem Ghul 0,2 % (`--setze ghoul.speed=4.99`) und 20 % (`ghoul.speed=4`) langsamer als die heutigen 5:
+
+| Modus | Die Ausgabe enthält | 0,2 % | 20 % |
+|---|---|---|---|
+| `fight` | je Lauf Ticks, Schaden, Angriffe, Gorm-Zeiten | bemerkt | bemerkt |
+| `run` | Zeit auf 0,1 s, Silber, Erfahrung, Schaden | bemerkt | bemerkt |
+| `stuck` | längste Pausen in Ticks, Befunde mit Position | bemerkt | bemerkt |
+| `knives` | Zähler mit großen Zahlen (Abpraller, Treffer) | bemerkt | bemerkt |
+| `gorm` | Zeiten auf 0,1 s, Anteile in ganzen Prozent; nur der Kampf gegen Gorm | kein Ghul | kein Ghul |
+| `hunt`, `arena`, `furnished`, `boss`, `death` | nur Zähler: Treffer am Spieler, Tür zu, Boss erreicht, Weg gefunden | **gleich** | **gleich** |
+| `slam` | nur Zähler: wer beim Zuschlagen der Bosstür wo stand | **gleich** | **gleich** |
+| `bat` | nur Zähler zur Fledermaus am Bossportal | kein Ghul | kein Ghul |
+| `prints`, `seeds` | Fingerabdrücke von Ebene und Beute, Generator-Versuche; kein Spielablauf | **gleich** | **gleich** |
+
+`hunt`, `arena`, `furnished`, `boss`, `death`, `slam` und `bat` bemerken eine Änderung nur, wenn sie kippt, ob oder wie oft etwas geschieht. `prints` und `seeds` sind bei Ebene und Beute genau (Fingerabdruck), sehen vom Spielablauf aber nichts. Bei Gorm ebenso: `--setze gorm.maxHealth=5400` fällt in `gorm` auf, in `boss` nicht. Läuft keiner der ersten fünf (`fight`, `run`, `stuck`, `knives`, `gorm`), sagt das Werkzeug das unter `gleich:`. `gorm` rundet; wenige Ticks Unterschied können dort verschwinden. Der Standard-Aufruf misst fein nur mit `fight` Seed 1: Wer etwas ändert, das dort nicht vorkommt, oder `fight` weglässt, nimmt `run` oder `stuck` dazu oder stellt eigene Fragen (`--frage`).
 
 ### Laufzeit je Modus
 
