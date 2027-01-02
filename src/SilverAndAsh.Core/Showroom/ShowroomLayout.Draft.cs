@@ -87,17 +87,17 @@ public sealed partial class ShowroomLayout
 
         public List<ExhibitHunter> Hunters { get; } = [];
 
-        public List<(int Section, ShowroomPart Part, ExhibitWallPillar Pillar)> Pillars { get; set; } = [];
+        public List<(int Section, ShowroomPart Part, ExhibitWallPillar Pillar)> Pillars { get; } = [];
 
-        public List<ExhibitCeilingArch> Arches { get; set; } = [];
+        public List<ExhibitCeilingArch> Arches { get; } = [];
 
-        public List<ExhibitWallNiche> Niches { get; set; } = [];
+        public List<ExhibitWallNiche> Niches { get; } = [];
 
-        public List<ExhibitPortcullis> Portcullises { get; set; } = [];
+        public List<ExhibitPortcullis> Portcullises { get; } = [];
 
-        public List<ExhibitDoor> ExhibitDoors { get; set; } = [];
+        public List<ExhibitDoor> ExhibitDoors { get; } = [];
 
-        public List<ExhibitColumn> Columns { get; set; } = [];
+        public List<ExhibitColumn> Columns { get; } = [];
 
         /// <summary>Makes the rectangle (x0, z0)-(x1, z1) floor under <paramref name="ceiling"/>, in the look of section <paramref name="look"/>.</summary>
         public void Carve(int x0, int z0, int x1, int z1, float ceiling, int? look)
