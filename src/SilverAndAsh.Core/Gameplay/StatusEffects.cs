@@ -40,7 +40,7 @@ public sealed class StatusEffects
     // the pulses of a flame keep their beat, so refreshing it often never holds its damage back).
     private readonly Dictionary<StatusKind, int> _ages = [];
 
-    // Ticks left in which an effect of a kind cannot be put on (issue #509: Gorm after a stun). Counted down with the
+    // Ticks left in which an effect of a kind cannot be put on (issue #509; a stun, issue #1088: Stun.BeginGrace). Counted down with the
     // effects; running out reports nothing.
     private readonly Dictionary<StatusKind, int> _immunities = [];
 
