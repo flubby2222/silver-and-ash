@@ -121,6 +121,18 @@ public class LevelCopyTests
         Assert.Equal((false, true), (third[9, 9].IsSolid, third[10, 9].IsSolid));
     }
 
+    // Only copies share: the grid somebody hands in stays theirs.
+    [Fact]
+    public void A_new_level_does_not_see_what_happens_to_the_cells_it_was_made_from()
+    {
+        var cells = new Cell[2, 1] { { Cell.Floor }, { Cell.Floor } };
+        var level = new Level(cells, 0, 0);
+
+        cells[1, 0] = Cell.Wall;
+
+        Assert.False(level[1, 0].IsSolid);
+    }
+
     [Fact]
     public void A_copy_is_checked_like_a_new_level()
     {
