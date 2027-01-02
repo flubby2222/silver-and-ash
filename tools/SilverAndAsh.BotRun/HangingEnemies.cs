@@ -380,7 +380,8 @@ internal sealed class HangingEnemies
         var still = spell.Ticks;
         if (!spell.Hangs)
         {
-            if (!queues)
+            // One that waits, pressed or for its turn, is not how near its kind comes to hanging.
+            if (!queues && !turns.Awaits(enemy.Id, watch.Since, watch.Threshold))
             {
                 _longest.Record(spell);
             }

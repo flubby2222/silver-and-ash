@@ -78,6 +78,23 @@ public class HangingEnemiesTests
         Assert.All(hall.World.Ghouls, ghoul => Assert.Contains(hall.Play.Events, ev => ev is GhoulStruck struck && struck.GhoulId == ghoul.Id));
     }
 
+    // The line about the longest still spell stays one to act on: a ghoul that waits for its turn would stand there with
+    // one tick less than the threshold in every run.
+    [Fact]
+    public void AGhoulThatWaitsForItsTurn_IsNotTheLongestStillSpell()
+    {
+        var hall = HallWith(ghouls: 9, balance: Tough);
+        var mode = new HangingEnemies();
+
+        mode.Stand(
+            hall.Play, hall.Report, new HangingEnemies.Place(1, "test"), "hall", hall.Room, new HangingEnemies.Seen(),
+            _ => HoldOnTheRing(hall, 9));
+
+        var longest = mode.Longest("ghoul");
+        Assert.NotNull(longest);
+        Assert.InRange(longest.Ticks, 1, longest.Threshold / 2);
+    }
+
     // A time between two attacks far longer than the stay: one strikes, and then no turn comes for anybody. They stand in
     // reach and ask for one in every tick, and all of them hang.
     [Fact]
