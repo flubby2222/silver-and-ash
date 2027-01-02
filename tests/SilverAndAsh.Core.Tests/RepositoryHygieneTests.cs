@@ -11,11 +11,13 @@ public class RepositoryHygieneTests
 {
     private static readonly Regex UserPath = new(@"[a-z]:[/\\]+users[/\\]|/home/", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
-    private static readonly string[] SkippedFolders = ["bin", "obj", "__pycache__", ".git"];
+    private static readonly string[] SkippedFolders = ["bin", "obj", "__pycache__", ".git", "tmp"];
 
     [Theory]
     [InlineData("tools")]
     [InlineData("assets")]
+    [InlineData("design")]
+    [InlineData("docs")]
     public void Text_files_contain_no_absolute_user_paths(string folder)
     {
         var root = RepositoryFiles.Find(folder);
@@ -29,13 +31,12 @@ public class RepositoryHygieneTests
                 continue;
             }
 
-            var bytes = File.ReadAllBytes(file);
-            if (IsBinary(bytes))
+            if (IsBinary(file))
             {
                 continue;
             }
 
-            var lines = Encoding.UTF8.GetString(bytes).Split('\n');
+            var lines = Encoding.UTF8.GetString(File.ReadAllBytes(file)).Split('\n');
             for (var i = 0; i < lines.Length; i++)
             {
                 if (UserPath.IsMatch(lines[i]))
@@ -65,6 +66,14 @@ public class RepositoryHygieneTests
     [InlineData("%LOCALAPPDATA%/SilverAndAsh/logs")]
     public void Pattern_accepts_ordinary_paths(string text) => Assert.DoesNotMatch(UserPath, text);
 
-    /// <summary>A NUL byte in the first 8 KiB marks a binary file (WAV, PNG, OGG, GLB …), as Git does.</summary>
-    private static bool IsBinary(byte[] bytes) => Array.IndexOf(bytes, (byte)0, 0, Math.Min(bytes.Length, 8192)) >= 0;
+    /// <summary>
+    /// A NUL byte in the first 8 KiB marks a binary file (WAV, PNG, OGG, GLB …), as Git does. Only that much is read: the
+    /// folder <c>design</c> holds hundreds of megabytes of pictures.
+    /// </summary>
+    private static bool IsBinary(string file)
+    {
+        using var stream = File.OpenRead(file);
+        var head = new byte[8192];
+        return Array.IndexOf(head, (byte)0, 0, stream.ReadAtLeast(head, head.Length, throwOnEndOfStream: false)) >= 0;
+    }
 }

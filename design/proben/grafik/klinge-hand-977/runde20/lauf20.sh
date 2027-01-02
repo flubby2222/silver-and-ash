@@ -9,7 +9,7 @@ cd ../../../../..
 cp $R/m_$1/blade_fist.glb $R/m_$1/blade_fist_hand.glb assets/models/
 python tools/models/checksums.py >/dev/null
 dotnet build src/SilverAndAsh.Game -v q 2>&1 | tail -2
-O="C:/Users/flubb/AppData/Local/Temp/k20/c_$1"
+O="$PWD/tmp/k20/c_$1"
 rm -rf "$O"
 dotnet run --no-build --project src/SilverAndAsh.Game -- --clip blade-quick --out "$O" 2>&1 | tail -2
 ls "$O/blade-quick" | wc -l

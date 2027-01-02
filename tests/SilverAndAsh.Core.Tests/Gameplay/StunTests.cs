@@ -222,18 +222,20 @@ public class StunTests
     }
 
     [Fact]
-    public void A_second_stun_on_a_ghoul_starts_its_time_anew()
+    public void A_second_stun_on_a_stunned_ghoul_is_refused_and_the_first_ends_when_it_would_have()
     {
-        // No stun leaves an immunity behind: a ghoul can be stunned again and again.
+        // Issue #1088: a running stun is never renewed. The second hit comes in the last tick of the first stun.
         var world = World(GhoulCorridor);
         var ghoul = world.Ghouls[0];
         Stunned(world, ghoul);
         Ticks(world, StunTicks - 1);
-        Stunned(world, ghoul);
 
-        Ticks(world, StunTicks - 1);
+        Assert.False(world.ApplyStatus(ghoul, StatusKind.Stun, world.Player));
+        Assert.DoesNotContain(world.Events, e => e is StatusApplied);
         Assert.True(ghoul.Status.Has(StatusKind.Stun));
+
         Assert.Contains(new StatusEnded(ghoul.Id, StatusKind.Stun), Ticks(world, 1));
+        Assert.False(ghoul.Status.Has(StatusKind.Stun));
     }
 
     [Fact]
