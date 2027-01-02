@@ -66,10 +66,8 @@ public sealed partial class GameWorld
     private readonly HashSet<int> _asleep;
     private readonly IReadOnlyList<ChestPlan> _chestPlan;
     private readonly List<(int X, int Z)> _safeCells;
-    private Level? _enemyPaths;
-    private List<(int X, int Z)> _enemyPathWalls = [];
-    private IReadOnlyList<(int X, int Z)> _propCells = [];
-    private List<(int X, int Z)> _openPropCells = [];
+    private readonly EnemyObstacles _enemyObstacles;
+    private readonly EnemyWays _enemyWays;
     private Level? _flierPaths;
     private Level _enemyLevel;
     private readonly List<Chest> _chests;
@@ -168,6 +166,10 @@ public sealed partial class GameWorld
 
         _teleporterPlan = teleporters ?? [];
         _teleporters = _teleporterPlan.Select((plan, index) => new Teleporter(index, plan, level)).ToList();
+
+        // The same kinds in the same order as in Targets.
+        _enemyObstacles = new EnemyObstacles(Players, [_dummies, _ghouls, _bats, _wardens, _gorm is null ? [] : [_gorm], _skeletons], _chests, Well);
+        _enemyWays = new EnemyWays(Players, _chests, Well, _teleporters);
 
         _safeCells = WorldBuilder.SafeCells(_roomPlan, _doorPlan);
         _enemyLevel = WithSafeRoomsWalled();
@@ -448,7 +450,7 @@ public sealed partial class GameWorld
     public IReadOnlyList<Teleporter> Teleporters => _teleporters;
 
     // The chests that block the way: standing or rising, not those still waiting under the floor (decision record 0008).
-    private IEnumerable<Chest> StandingChests => _chests.Where(chest => chest.RiseFraction > 0f);
+    private IEnumerable<Chest> StandingChests => _chests.Where(EnemyObstacles.Blocks);
 
     /// <summary>The searches for a way between props (issue #1510): one in a tick, for all enemies together.</summary>
     internal FittedWaySearches FittedWays { get; } = new(mostPerTick: 1);
@@ -466,65 +468,20 @@ public sealed partial class GameWorld
     }
 
     /// <summary>
-    /// The bodies an enemy on the floor cannot walk through (issue #482: one list for the ghoul and for Gorm): the
-    /// players, every other target that can be hit (living enemies that are out, standing dummies), the standing chests
-    /// and the well - not <paramref name="self"/>.
+    /// The bodies an enemy on the floor cannot walk through (<see cref="EnemyObstacles"/>) - not <paramref name="self"/>. The
+    /// list holds only until the next one asks.
     /// </summary>
-    internal IReadOnlyList<CylinderBody> ObstaclesFor(ITarget self) =>
-        Players.Select(player => player.Body)
-            .Concat(Targets.Where(target => target.IsHittable && !ReferenceEquals(target, self)).Select(target => target.Body))
-            .Concat(StandingChests.Select(chest => chest.RoundBody))
-            .Concat(WellBodies)
-            .ToList();
+    internal IReadOnlyList<CylinderBody> ObstaclesFor(ITarget self) => _enemyObstacles.For(self);
 
-    // The level ghouls and Gorm find their way in: EnemyLevel with the cells of standing chests (and the well, the risen
-    // staircase - issue #1001 - and the teleporters - issue #1611) as walls, so they plan
-    // a way round a chest instead of pushing against it. Not the cell a player stands in (on a chest) - the way to
-    // them must stay findable. Built anew only when those cells change. It is only a map for planning: it has no
-    // enemy starts (a chest may stand where an enemy started), and the player's start and the dummies' cells stay open.
-    private Level EnemyPaths()
-    {
-        var open = Players.Select(player => Level.ToGrid(player.Position.X, player.Position.Z))
-            .Append((Level.PlayerStartX, Level.PlayerStartZ))
-            .Concat(Level.DummyPositions.Select(position => Level.ToGrid(position.X, position.Z)))
-            .ToHashSet();
-        var walls = StandingChests
-            .Select(chest => Level.ToGrid(chest.Position.X, chest.Position.Z))
-            .Concat(Well is null ? [] : [(Well.Plan.X, Well.Plan.Z)])
-            .Concat(_teleporters.Select(teleporter => (teleporter.Plan.X, teleporter.Plan.Z)))
-            .Concat(_stairs is null ? [] : Stairs.CellsAt(new Vector2(_stairs.Position.X, _stairs.Position.Z)))
-            .Where(cell => !open.Contains(cell))
-            .ToList();
-        if (_enemyPaths is null)
-        {
-            _propCells = PropWays.CellsWithProps(_enemyLevel);
-        }
-
-        // Issue #1007: the cells of props too, as far as that cuts off no way (PropWays) - again not the one of a player.
-        var openPropCells = _propCells.Where(open.Contains).ToList();
-        if (_enemyPaths is null || !walls.SequenceEqual(_enemyPathWalls) || !openPropCells.SequenceEqual(_openPropCells))
-        {
-            _enemyPathWalls = walls;
-            _openPropCells = openPropCells;
-            _enemyPaths = walls.Count == 0
-                ? _enemyLevel
-                : _enemyLevel.WithEnemies([], []).WithCells(walls.Select(cell => (cell.X, cell.Z, Cell.Wall)));
-            var closed = PropWays.CellsToClose(_enemyPaths, _propCells.Where(cell => !open.Contains(cell)));
-            if (closed.Count > 0)
-            {
-                _enemyPaths = _enemyPaths.WithEnemies([], []).WithCells(closed.Select(cell => (cell.X, cell.Z, Cell.Wall)));
-            }
-        }
-
-        return _enemyPaths;
-    }
+    // The level ghouls and Gorm find their way in: EnemyLevel with what stands in their way as walls (EnemyWays).
+    internal Level EnemyPaths() => _enemyWays.Map(_enemyLevel, _stairs);
 
     // The level the bats find their way in (issue #1694): EnemyLevel with the cells of the teleporters as walls - the
     // mirrors reach up to where a bat flies. Chests, props and the well are no obstacle for it. A bat whose way begins or
     // ends in such a cell searches it in EnemyLevel instead. Without a teleporter it is EnemyLevel itself.
     private Level FlierPaths() => _flierPaths ??= WithTeleportersWalled(_enemyLevel);
 
-    // The player's start and the cells of the dummies stay open, as in EnemyPaths: a level without them cannot be built.
+    // The player's start and the cells of the dummies stay open, as in EnemyWays: a level without them cannot be built.
     private Level WithTeleportersWalled(Level level)
     {
         var open = level.DummyPositions.Select(position => Level.ToGrid(position.X, position.Z)).Append((level.PlayerStartX, level.PlayerStartZ)).ToHashSet();
@@ -579,7 +536,7 @@ public sealed partial class GameWorld
     {
         Level = WithClosedDoors();
         _enemyLevel = WithSafeRoomsWalled();
-        _enemyPaths = null;
+        _enemyWays.Forget();
         _flierPaths = null;
         foreach (var player in Players)
         {
