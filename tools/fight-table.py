@@ -3,8 +3,11 @@
     python tools/fight-table.py full.txt [...]        runs up to Gorm (fight --seeds): per weapon wins, mean time, mean damage
     python tools/fight-table.py rooms.txt [...]       room comparison (fight --room all): combat rooms together, Gorm alone
 
-The files may be UTF-8 or UTF-16 (what ">" of Windows PowerShell 5.1 writes). A file without a single run or room
-line ends the tool with an error.
+Every run counts, also one that ends STUCK or at the TICK LIMIT; "lost to" names those as such. The GORM and WARDEN
+ROOMS lines at the end of a fight run become tables of their own.
+
+The files may be UTF-8 or UTF-16 (what ">" of Windows PowerShell 5.1 writes). A file without a single line it reads,
+or with a GORM or WARDEN ROOMS line of a form it does not know, ends the tool with an error.
 
 A developer tool, not part of the game: it only reads the files and prints.
 """
@@ -13,7 +16,17 @@ import collections
 import re
 import sys
 
-RUN = re.compile(r"^seed \d+ (\w+): (\w+) after (\d+):([\d.]+) .*last damage ([^|]+?) \| damage taken (\d+)")
+RUN = re.compile(
+    r"^seed \d+ (\w+): (WON|LOST|STUCK \(no progress\)|TICK LIMIT) after (\d+):([\d.]+) "
+    r".*last damage ([^|]+?) \| damage taken (\d+)"
+)
+# A run that did not end with the death of the player was not lost to his last damage.
+UNFINISHED = {"STUCK (no progress)": "stuck", "TICK LIMIT": "tick limit"}
+WARDEN = re.compile(
+    r"^WARDEN ROOMS (\w+): (\d+) entered, (\d+) cleared, (\d+) deaths \| ([\d.]+) s and ([\d.]+) damage per room"
+    r" \| calls: (\d+) announced, (\d+) broken off, (\d+) done with (\d+) ghouls \((\d+) with fewer\)"
+    r" \| blows of called ghouls landed: (\d+), (\d+) within \d+ s after they were out, the soonest after ([\d.]+) s$"
+)
 
 
 def read_lines(path):
@@ -29,7 +42,7 @@ def full_runs(lines):
         match = RUN.match(line)
         if match:
             weapon, end, minutes, seconds, last, damage = match.groups()
-            runs[weapon].append((end == "WON", int(minutes) * 60 + float(seconds), int(damage), last))
+            runs[weapon].append((end == "WON", int(minutes) * 60 + float(seconds), int(damage), UNFINISHED.get(end, last)))
     if not runs:
         return False
     print("| weapon | wins | time s | damage taken | lost to |")
@@ -73,6 +86,52 @@ def rooms(lines):
     return True
 
 
+def gorm(lines):
+    header = None
+    rows = []
+    for line in lines:
+        if not line.startswith("GORM "):
+            continue
+        weapon, _, rest = line[len("GORM "):].partition(" ")
+        cells = [cell.strip() for cell in rest.split("|")[1:-1]]
+        if cells[:1] == ["Gorm fell"]:
+            header = cells
+        elif header is not None and len(cells) == len(header):
+            rows.append([weapon, *cells])
+        else:
+            sys.exit(f"GORM line of an unknown form: {line}")
+    if not rows:
+        return False
+    print("| weapon | " + " | ".join(header) + " |")
+    print("|---" * (len(header) + 1) + "|")
+    for row in rows:
+        print("| " + " | ".join(row) + " |")
+    return True
+
+
+def wardens(lines):
+    rows = []
+    for line in lines:
+        if not line.startswith("WARDEN ROOMS "):
+            continue
+        match = WARDEN.match(line)
+        if not match:
+            sys.exit(f"WARDEN ROOMS line of an unknown form: {line}")
+        weapon, entered, cleared, deaths, seconds, damage, announced, broken, done, ghouls, fewer, blows, soon, soonest = match.groups()
+        rows.append(
+            f"| {weapon} | {entered} | {cleared} | {deaths} | {seconds} | {damage} | {announced}/{broken}/{done} "
+            f"| {ghouls} | {fewer} | {blows}/{soon} | {soonest if int(blows) else '-'} |"
+        )
+    if not rows:
+        return False
+    print("| weapon | warden rooms entered | cleared | deaths | time per room s | damage per room "
+          "| calls announced/broken off/done | ghouls called | calls with fewer | called ghoul blows all/soon | soonest s |")
+    print("|---|---|---|---|---|---|---|---|---|---|---|")
+    for row in rows:
+        print(row)
+    return True
+
+
 if __name__ == "__main__":
     if len(sys.argv) < 2:
         sys.exit(__doc__)
@@ -80,9 +139,9 @@ if __name__ == "__main__":
     for path in sys.argv[1:]:
         text = read_lines(path)
         print(f"## {path}")
-        found_runs = full_runs(text)
-        found_rooms = rooms(text)
-        if not (found_runs or found_rooms):
+        # Every reader reads every file: a list, so that none is left out once one has found something.
+        found = [reader(text) for reader in (full_runs, rooms, gorm, wardens)]
+        if not any(found):
             empty.append(path)
     if empty:
         sys.exit(f"no run or room line in: {', '.join(empty)}")
