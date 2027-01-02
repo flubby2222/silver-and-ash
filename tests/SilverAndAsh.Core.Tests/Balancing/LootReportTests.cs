@@ -72,8 +72,11 @@ public class LootReportTests
     public void Keys_are_counted_once_each_and_come_from_enemies_and_cleared_rooms()
     {
         // Every enemy is to drop its key, and a room with two keys is to show: the cap of a level (issue #1811, KeyCapTests),
-        // which would hide both, is put out of the way here.
-        var enemyKeys = Balance.Default with { Keys = new KeysBalance { RoomChance = 0f, EnemyChance = 1f, MaxAboveLocks = 100 } };
+        // which would hide both, is put out of the way here. A crypt warden has a chance of its own, 0.6 by default.
+        var enemyKeys = Balance.Default with
+        {
+            Keys = new KeysBalance { RoomChance = 0f, EnemyChance = 1f, CryptWardenChance = 1f, MaxAboveLocks = 100 },
+        };
         var roomKeys = Balance.Default with { Keys = new KeysBalance { RoomChance = 1f, EnemyChance = 0f, MaxAboveLocks = 100 } };
         var never = Balance.Default with { Keys = new KeysBalance { RoomChance = 0f, EnemyChance = 0f } };
 

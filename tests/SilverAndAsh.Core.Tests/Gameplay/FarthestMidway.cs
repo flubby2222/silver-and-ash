@@ -8,7 +8,7 @@ namespace SilverAndAsh.Core.Tests.Gameplay;
 /// close to the mirrors - and keep it: the game places the teleporter halfway now, but a walker has to get round its
 /// mirrors wherever they stand. The cell in the room and the facing are still the game's own.
 /// </summary>
-internal static class FarthestMidway
+public static class FarthestMidway
 {
     public static TeleporterPlan Of(GeneratedLevel level)
     {

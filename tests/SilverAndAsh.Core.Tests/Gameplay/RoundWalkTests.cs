@@ -94,15 +94,17 @@ public class RoundWalkTests
     }
 
     // It keeps its distance, so it does not go close round the column like the others: it came upon the player that way, ran off
-    // again and stood with its back to the wall for good. A place of the catacombs, the player a metre from the column.
+    // again and stood with its back to the wall for good. A place of the catacombs, the player a metre from the column. Going
+    // round like the others it does not hit there; the place is another one since the rooms of issue #1011.
     [Fact]
     public void The_crossbow_skeleton_keeps_away_and_hits_a_player_behind_a_column()
     {
-        var generated = new LevelZero(RoomTemplateParser.LoadAll(RepositoryFiles.Find("assets/rooms"))).Build(101, Balance.Default);
-        var column = new Vector2(116f, 168f);
+        const int Seed = 109;
+        var generated = new LevelZero(RoomTemplateParser.LoadAll(RepositoryFiles.Find("assets/rooms"))).Build(Seed, Balance.Default);
+        var column = new Vector2(46f, 182f);
         Assert.Contains(generated.Level.Columns, each => each.Centre == column);
         var level = generated.Level.WithEnemies([], [], null, null, [(generated.Level.PlayerStartX, generated.Level.PlayerStartZ)]);
-        var world = new GameWorld(level, 101, chests: generated.Chests, teleporters: generated.Teleporters);
+        var world = new GameWorld(level, Seed, chests: generated.Chests, teleporters: generated.Teleporters);
         var skeleton = world.Enemies.OfType<CrossbowSkeleton>().Single();
         var floor = level.CellAt(new Vector3(column.X, 0f, column.Y)).FloorHeight;
         world.Player.PlaceAt(At(column, 135f, Column.Radius + BodySizes.Player.Radius + 1f) with { Y = floor });

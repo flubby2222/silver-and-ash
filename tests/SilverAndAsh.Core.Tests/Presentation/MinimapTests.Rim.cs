@@ -43,29 +43,43 @@ public partial class MinimapTests
         }
     }
 
-    // A whole turn in steps of 0.01 rad, as four counts of the mouse turn the view.
-    private static void TurnOnce(GameWorld world, MinimapPlace place, string where)
+    // A whole turn in steps of 0.01 rad, as four counts of the mouse turn the view. Returns the ticks in which two signs that
+    // point the way stand side by side on the rim: one made way for the other, or is about to.
+    private static int TurnOnce(GameWorld world, MinimapPlace place, string where)
     {
         var step = new PlayerInput(Vector2.Zero, new Vector2(0.01f / ControlSettings.MouseSensitivity, 0f), false);
         IReadOnlyList<MinimapSignPlace>? before = null;
+        var sideBySide = 0;
         for (var tick = 0; tick < 629; tick++)
         {
             var data = MinimapData.Of(world, world.Player)!;
             var signs = MinimapSigns.Of(data, place, MinimapProjection.Of(data, place, rotating: true));
             AssertHeldStill(before, signs, place, $"{where}, tick {tick}");
             before = signs;
+            sideBySide += TwoSideBySide(signs, place) ? 1 : 0;
             world.Look(world.Player, step);
         }
+
+        return sideBySide;
     }
 
-    // The run the review found the flicker in: all rooms on the map, all teleporters free.
+    private static bool TwoSideBySide(IReadOnlyList<MinimapSignPlace> signs, MinimapPlace place)
+    {
+        var onRim = signs.Where(sign => sign.AtRim && PointsTheWay(sign.Sign)).Select(sign => sign.Middle).ToList();
+        // Signs that make way for each other stand the width of a sign times the root of two apart, and a raster pixel.
+        var near = 11 * MinimapSigns.PixelSize(place);
+        return onRim.Where((middle, i) => onRim.Skip(i + 1).Any(other => Vector2.Distance(middle, other) < near)).Any();
+    }
+
+    // All rooms on the map, all teleporters free. The review found the flicker in such a run of seed 2; since the rooms of
+    // issue #1011 it is seen in this one: by the nearest free place, signs jump about 90 times in the turn.
     [Theory]
     [InlineData(1280, 720)]
     [InlineData(854, 480)]
     public void Turning_slowly_in_a_run_no_sign_on_the_rim_jumps(int width, int height)
     {
         var zero = new LevelZero(RoomTemplateParser.LoadAll(RepositoryFiles.Find("assets/rooms")));
-        var world = zero.NewRun(2, Balance.Default);
+        var world = zero.NewRun(1, Balance.Default);
         foreach (var room in world.Rooms)
         {
             room.Discover();
@@ -76,9 +90,11 @@ public partial class MinimapTests
             teleporter.Unlock();
         }
 
-        world.Player.PlaceAt(world.Level.CellCenter(72, 63));
+        world.Player.PlaceAt(world.Level.CellCenter(35, 69));
 
-        TurnOnce(world, PlaceIn(width, height), $"{width} x {height}");
+        var crowded = TurnOnce(world, PlaceIn(width, height), $"{width} x {height}");
+
+        Assert.True(crowded > 0, "No two signs make way for each other on the rim - the levels have changed, and the test proves nothing here.");
     }
 
     // Signs almost in one line with each other, one of them well inside, a chest by the edge beside them.

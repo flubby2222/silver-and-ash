@@ -328,15 +328,19 @@ public class TeleporterBodyTests
         Assert.Empty(safe);
     }
 
+    // The places in the catacombs from here on moved to other seeds with the rooms of issue #1011. Every one has the same
+    // surroundings as before, cell by cell, and the tests check them first (TeleporterPlaces).
+
     // Behind the tall mirror of a teleporter that stands near a wall: the enemy goes round on the side that is free.
     [Theory]
-    [InlineData(2, 157.5f)]
-    [InlineData(43, 90f)]
-    [InlineData(58, 0f)]
+    [InlineData(86, 157.5f)]
+    [InlineData(117, 90f)]
+    [InlineData(10, 0f)]
     public void Round_a_teleporter_near_a_wall_the_enemy_takes_the_side_that_is_free(int seed, float degrees)
     {
         var generated = Catacombs.Build(seed, Balance.Default);
         var plan = FarthestMidway.Of(generated);
+        TeleporterPlaces.AssertAsRecorded(generated, plan, seed);
         var level = generated.Level.WithEnemies([(plan.X, plan.Z)], []);
         var world = new GameWorld(level, seed, WithGhouls(false), teleporters: [plan]);
         var middle = generated.Level.CellCenter(plan.X, plan.Z);
@@ -351,26 +355,27 @@ public class TeleporterBodyTests
     // Review of PR #1626: about a metre beside the middle of a teleporter walkers stopped outside a mirror - the side to
     // go round flipped with every step, or they caught on the edge of a mirror. Player and enemy in metres from the middle.
     [Theory]
-    [InlineData(314, false, true, 0.40f, 0.94f, 0.06f, -3.35f)]
-    [InlineData(314, true, false, 0.40f, 0.94f, 0.06f, -3.35f)]
+    [InlineData(124, false, true, 0.40f, 0.94f, 0.06f, -3.35f)]
+    [InlineData(124, true, false, 0.40f, 0.94f, 0.06f, -3.35f)]
     [InlineData(331, false, false, 0.89f, -0.61f, -2.07f, 2.44f)]
-    [InlineData(347, false, true, 0.81f, -0.40f, -3.42f, 0.45f)]
-    [InlineData(347, true, false, 0.81f, -0.40f, -3.42f, 0.45f)]
-    // At the corner of the diagonal cell (hunts over seeds 1000 to 1249).
-    [InlineData(1028, false, true, -0.699f, 0.514f, 0.896f, -3.867f)]
-    [InlineData(1038, false, true, 0.506f, 0.719f, -2.706f, -3.061f)]
-    [InlineData(1070, true, false, -0.686f, -0.601f, 2.151f, 3.419f)]
-    [InlineData(1162, false, true, -0.723f, 0.496f, -1.323f, -2.838f)]
+    [InlineData(4613, false, true, 0.81f, -0.40f, -3.42f, 0.45f)]
+    [InlineData(4613, true, false, 0.81f, -0.40f, -3.42f, 0.45f)]
+    // At the corner of the diagonal cell (hunts over 250 levels).
+    [InlineData(1431, false, true, -0.699f, 0.514f, 0.896f, -3.867f)]
+    [InlineData(3, false, true, 0.506f, 0.719f, -2.706f, -3.061f)]
+    [InlineData(217, true, false, -0.686f, -0.601f, 2.151f, 3.419f)]
+    [InlineData(22, false, true, -0.723f, 0.496f, -1.323f, -2.838f)]
     // Stuck farther out, two cells from the player.
-    [InlineData(650, false, false, -0.56f, 0.72f, 3.32f, -1.62f)]
-    [InlineData(650, true, false, -0.56f, 0.72f, 3.32f, -1.62f)]
+    [InlineData(16, false, false, -0.56f, 0.72f, 3.32f, -1.62f)]
+    [InlineData(16, true, false, -0.56f, 0.72f, 3.32f, -1.62f)]
     // Past the corner of a wall the square around the body touches and the body itself does not.
-    [InlineData(1152, false, false, 0.336853f, 0.996613f, 3.738792f, -2.181641f)]
+    [InlineData(200, false, false, 0.336853f, 0.996613f, 3.738792f, -2.181641f)]
     public void Beside_a_teleporter_no_walker_stops_outside_a_mirror(
         int seed, bool warden, bool big, float playerX, float playerZ, float fromX, float fromZ)
     {
         var generated = Catacombs.Build(seed, Balance.Default);
         var plan = FarthestMidway.Of(generated);
+        TeleporterPlaces.AssertAsRecorded(generated, plan, seed);
         var level = generated.Level.WithEnemies(warden ? [] : [(plan.X, plan.Z)], [], null, warden ? [(plan.X, plan.Z)] : []);
         var world = new GameWorld(level, seed, WithGhouls(big), teleporters: [plan]);
         var middle = generated.Level.CellCenter(plan.X, plan.Z);
@@ -385,10 +390,12 @@ public class TeleporterBodyTests
     [Fact]
     public void At_a_wall_corner_by_the_start_teleporter_a_big_ghoul_walks_round_it()
     {
-        var generated = Catacombs.Build(623, Balance.Default);
+        const int Seed = 13;
+        var generated = Catacombs.Build(Seed, Balance.Default);
         var plan = generated.Teleporters!.Single(teleporter => teleporter.Site == TeleporterSite.Start);
+        TeleporterPlaces.AssertAsRecorded(generated, plan, Seed);
         var level = generated.Level.WithEnemies([(plan.X, plan.Z)], []);
-        var world = new GameWorld(level, 623, WithGhouls(big: true), teleporters: [plan]);
+        var world = new GameWorld(level, Seed, WithGhouls(big: true), teleporters: [plan]);
         var middle = generated.Level.CellCenter(plan.X, plan.Z);
 
         var hit = IsHit(world, middle + new Vector3(-1.36f, 0f, -0.44f), middle + new Vector3(-3.97f, 0f, -1.16f), 15);
@@ -414,12 +421,13 @@ public class TeleporterBodyTests
     // Review of PR #1626: by the mirrors a walker must not head straight into a chest beside the teleporter - the map of
     // the ways closes its cell too.
     [Theory]
-    [InlineData(3085, -1.048f, -0.807f, -3.101f, -3.839f)]
-    [InlineData(3232, 1.092f, 0.84f, 1.347f, 3.624f)]
+    [InlineData(498, -1.048f, -0.807f, -3.101f, -3.839f)]
+    [InlineData(14, 1.092f, 0.84f, 1.347f, 3.624f)]
     public void Beside_a_teleporter_a_walker_goes_round_a_chest(int seed, float playerX, float playerZ, float fromX, float fromZ)
     {
         var generated = Catacombs.Build(seed, Balance.Default);
         var plan = FarthestMidway.Of(generated);
+        TeleporterPlaces.AssertAsRecorded(generated, plan, seed);
         var level = generated.Level.WithEnemies([], [], null, [(plan.X, plan.Z)]);
         var world = new GameWorld(level, seed, WithGhouls(big: false), chests: generated.Chests, teleporters: [plan]);
         var middle = generated.Level.CellCenter(plan.X, plan.Z);
@@ -430,16 +438,17 @@ public class TeleporterBodyTests
     }
 
     // Review of PR #1626: the player stands between a mirror and the corner of a wall, where the walker itself would not
-    // fit (3101, 3133), or its way runs past the corner by a hair (3264) - it still has to get to them.
+    // fit (1, 34), or its way runs past the corner by a hair (595) - it still has to get to them.
     [Theory]
-    [InlineData(3101, true, false, 0.919f, 0.647f, -3.3f, -0.644f)]
-    [InlineData(3133, false, true, -0.913f, 0.584f, 3.708f, 0.018f)]
-    [InlineData(3264, false, false, -0.496f, -1.053f, -1.443f, 0.694f)]
+    [InlineData(1, true, false, 0.919f, 0.647f, -3.3f, -0.644f)]
+    [InlineData(34, false, true, -0.913f, 0.584f, 3.708f, 0.018f)]
+    [InlineData(595, false, false, -0.496f, -1.053f, -1.443f, 0.694f)]
     public void A_player_in_the_corner_by_a_teleporter_is_reached(
         int seed, bool warden, bool big, float playerX, float playerZ, float fromX, float fromZ)
     {
         var generated = Catacombs.Build(seed, Balance.Default);
         var plan = FarthestMidway.Of(generated);
+        TeleporterPlaces.AssertAsRecorded(generated, plan, seed);
         var level = generated.Level.WithEnemies(warden ? [] : [(plan.X, plan.Z)], [], null, warden ? [(plan.X, plan.Z)] : []);
         var world = new GameWorld(level, seed, WithGhouls(big), chests: generated.Chests, teleporters: [plan]);
         var middle = generated.Level.CellCenter(plan.X, plan.Z);
@@ -452,15 +461,16 @@ public class TeleporterBodyTests
     // Issue #1655: with a chest in the cell diagonal to the teleporter's, the walker chose anew in every tick between
     // straight past the mirrors and the searched way round the chest - and stepped to and fro where the choice flipped.
     [Theory]
-    [InlineData(3260, false, -0.586f, -1.227f, 2.855f, -0.810f)]
-    [InlineData(4074, false, -0.5037327f, -1.2294846f, 2.885273f, -1.2340088f)]
-    [InlineData(4174, true, 1.1727695f, -0.6175723f, 0.81883144f, 2.9199915f)]
-    [InlineData(5028, false, 1.275f, -0.213f, 0.441f, 2.770f)]
+    [InlineData(215, false, -0.586f, -1.227f, 2.855f, -0.810f)]
+    [InlineData(303, false, -0.5037327f, -1.2294846f, 2.885273f, -1.2340088f)]
+    [InlineData(226, true, 1.1727695f, -0.6175723f, 0.81883144f, 2.9199915f)]
+    [InlineData(538, false, 1.275f, -0.213f, 0.441f, 2.770f)]
     public void Between_a_teleporter_and_a_chest_no_walker_steps_to_and_fro(
         int seed, bool big, float playerX, float playerZ, float fromX, float fromZ)
     {
         var generated = Catacombs.Build(seed, Balance.Default);
         var plan = FarthestMidway.Of(generated);
+        TeleporterPlaces.AssertAsRecorded(generated, plan, seed);
         var level = generated.Level.WithEnemies([(plan.X, plan.Z)], []);
         var world = new GameWorld(level, seed, WithGhouls(big), chests: generated.Chests, teleporters: [plan]);
         var middle = generated.Level.CellCenter(plan.X, plan.Z);
@@ -470,7 +480,8 @@ public class TeleporterBodyTests
         Assert.True(hit, $"Stuck at {world.Enemies.First().Body.Position - middle} from the middle.");
     }
 
-    // The two places seed 5028 stepped to and fro between, in the hall with a chest's cell closed in the map of the ways.
+    // The two places the walker of the last case above stepped to and fro between, in the hall with a chest's cell closed in
+    // the map of the ways.
     [Fact]
     public void Straight_past_the_mirrors_holds_until_the_next_search_is_due()
     {

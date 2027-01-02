@@ -53,11 +53,11 @@ public class TeleporterFarTests
         Assert.True(byCorridor > 0, "no level whose group only corridors hold together");
     }
 
-    // The level the human named (issue #1825): its lower half is such a group, just large enough.
+    // Like the level the human named (issue #1825, seed 2 until the rooms of issue #1011): a group just large enough.
     [Fact]
-    public void Seed_2_gets_one_for_its_group_of_five()
+    public void Seed_4_gets_one_for_its_group_of_five()
     {
-        var level = Catacombs.Build(2, Balance.Default);
+        var level = Catacombs.Build(4, Balance.Default);
 
         var group = Groups(level, ThroughCorridors).First();
 
@@ -65,11 +65,11 @@ public class TeleporterFarTests
         Assert.Contains(Far(level).Room, group);
     }
 
-    // Seed 85 is the one level in a thousand with two such groups, five rooms each.
+    // Seed 2587 is the one level in three thousand with two such groups, five rooms each.
     [Fact]
     public void Of_two_groups_as_large_the_one_with_the_lowest_room_number_gets_it_and_the_other_only_if_that_one_has_no_place()
     {
-        var level = Catacombs.Build(85, Balance.Default);
+        var level = Catacombs.Build(2587, Balance.Default);
         var groups = Large(level);
         Assert.Equal(2, groups.Count);
         Assert.Equal(groups[0].Count, groups[1].Count);
@@ -85,7 +85,7 @@ public class TeleporterFarTests
     [Fact]
     public void Of_two_groups_the_larger_one_gets_it_even_with_the_higher_room_numbers()
     {
-        var level = Without(Catacombs.Build(85, Balance.Default));
+        var level = Without(Catacombs.Build(2587, Balance.Default));
         var grown = level.Rooms
             .Where(room => room.Kind != RoomKind.Combat)
             .Select(changed => level with
@@ -98,13 +98,13 @@ public class TeleporterFarTests
     }
 
     // What lies behind a locked door or a cracked wall cannot be walked to and is no part of a group (issue #1825: none
-    // stands behind a locked door). Seed 2 has its group of five only just: one room of it shut off, and none is left.
+    // stands behind a locked door). Seed 4 has its group of five only just: one room of it shut off, and none is left.
     [Theory]
     [InlineData(DoorKind.Locked)]
     [InlineData(DoorKind.Cracked)]
     public void A_room_behind_a_locked_door_or_a_cracked_wall_is_no_part_of_a_group(DoorKind shut)
     {
-        var level = Without(Catacombs.Build(2, Balance.Default));
+        var level = Without(Catacombs.Build(4, Balance.Default));
         var cutOff = Large(level)[0]
             .Select(member => level with
             {
@@ -180,13 +180,13 @@ public class TeleporterFarTests
         });
     }
 
-    // In three levels of a thousand the cell nearest to the middle of combat/niches lies before the only way from one half
+    // In one or two levels of a thousand the cell nearest to the middle of combat/niches lies before the only way from one half
     // of the room to the other: each half has doors of its own, so the level as a whole stays open, and in a fight nobody
     // gets across. The cell and the facing given here are those it would take then.
     [Theory]
-    [InlineData(120, 50, 44, -0.14142136f, 0.98994946f)]
-    [InlineData(176, 69, 23, -0.31622776f, -0.94868326f)]
-    [InlineData(598, 25, 21, 0.98639387f, 0.16439898f)]
+    [InlineData(1630, 26, 21, 0.14142136f, 0.98994946f)]
+    [InlineData(1490, 82, 61, -0.31622776f, -0.94868326f)]
+    [InlineData(1082, 12, 26, 0.98639387f, 0.16439898f)]
     public void It_leaves_the_only_way_through_its_room_open(int seed, int x, int z, float facingX, float facingZ)
     {
         var level = Catacombs.Build(seed, Balance.Default);
@@ -306,17 +306,17 @@ public class TeleporterFarTests
         });
     }
 
-    // In two levels of a thousand the entrance lies beyond the wall round the corner of an L-shaped hall: looking that way
+    // In one or two levels of a thousand the entrance lies beyond the wall round the corner of an L-shaped hall: looking that way
     // one would arrive with the face to the wall. It looks south instead, down the hall.
     [Theory]
-    [InlineData(354)]
-    [InlineData(743)]
-    public void With_a_wall_on_the_way_to_the_entrance_it_looks_another_way(int seed)
+    [InlineData(2451, 1)]      // the entrance and the wall to the east
+    [InlineData(695, -1)]      // and to the west
+    public void With_a_wall_on_the_way_to_the_entrance_it_looks_another_way(int seed, int side)
     {
         var level = Catacombs.Build(seed, Balance.Default);
         var plan = Far(level);
 
-        Assert.True(level.Level[plan.X + 1, plan.Z].IsSolid, "counter-check: a wall towards the entrance");
+        Assert.True(level.Level[plan.X + side, plan.Z].IsSolid, "counter-check: a wall towards the entrance");
         Assert.Equal(new System.Numerics.Vector2(0f, 1f), plan.Facing);
         Assert.False(level.Level[plan.X, plan.Z + 1].IsSolid);
     }
@@ -429,8 +429,11 @@ public class TeleporterFarTests
                 },
             };
 
-            // A column that only reaches ten centimetres into the cell from the side.
-            var beside = new Column((plan.X * Level.CellSize) - 0.4f, (plan.Z + 0.5f) * Level.CellSize);
+            // A column that only reaches ten centimetres into the cell from the side; no column stands inside a wall.
+            var eastOfIt = level.Level[plan.X - 1, plan.Z].IsSolid;
+            var beside = new Column(
+                eastOfIt ? ((plan.X + 1) * Level.CellSize) + 0.4f : (plan.X * Level.CellSize) - 0.4f,
+                (plan.Z + 0.5f) * Level.CellSize);
             var edge = bare with { Level = bare.Level.WithColumns([.. bare.Level.Columns, beside]) };
 
             foreach (var blocked in new[] { column, fitted, edge })

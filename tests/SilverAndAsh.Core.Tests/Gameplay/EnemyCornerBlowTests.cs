@@ -23,19 +23,21 @@ public class EnemyCornerBlowTests
     }
 
     // The six runs of the issue: where the walker stood for good and where the player stood, in metres from the middle of
-    // the teleporter "Midway Hall", at the place it had then (FarthestMidway).
+    // the teleporter "Midway Hall", at the place it had then (FarthestMidway). The seeds are others since the rooms of issue
+    // #1011; the surroundings are the same, cell by cell (TeleporterPlaces).
     [Theory]
-    [InlineData(3003, Walker.CryptWarden, -1.5569f, 5.3499985f, -0.18634415f, 3.7829666f)]
-    [InlineData(3055, Walker.CryptWarden, 1.3500061f, -3.162056f, -0.5674591f, -2.341507f)]
-    [InlineData(3064, Walker.BigGhoul, 7.350006f, 3.7004566f, 6.2698517f, 1.9614487f)]
-    [InlineData(3137, Walker.CryptWarden, -9.349998f, 2.323967f, -7.891533f, 3.8168335f)]
-    [InlineData(3213, Walker.CryptWarden, 3.6072693f, 3.350006f, 1.8751984f, 2.1852875f)]
-    [InlineData(3248, Walker.CryptWarden, -1.3500004f, -3.673336f, -0.2884636f, -1.8657875f)]
+    [InlineData(640, Walker.CryptWarden, -1.5569f, 5.3499985f, -0.18634415f, 3.7829666f)]
+    [InlineData(4902, Walker.CryptWarden, 1.3500061f, -3.162056f, -0.5674591f, -2.341507f)]
+    [InlineData(165, Walker.BigGhoul, 7.350006f, 3.7004566f, 6.2698517f, 1.9614487f)]
+    [InlineData(128, Walker.CryptWarden, -9.349998f, 2.323967f, -7.891533f, 3.8168335f)]
+    [InlineData(3516, Walker.CryptWarden, 3.6072693f, 3.350006f, 1.8751984f, 2.1852875f)]
+    [InlineData(1545, Walker.CryptWarden, -1.3500004f, -3.673336f, -0.2884636f, -1.8657875f)]
     public void In_the_catacombs_a_player_behind_a_corner_is_hit(
         int seed, Walker walker, float playerX, float playerZ, float walkerX, float walkerZ)
     {
         var generated = Catacombs.Build(seed, Balance.Default);
         var plan = FarthestMidway.Of(generated);
+        TeleporterPlaces.AssertAsRecorded(generated, plan, seed);
         var world = new GameWorld(
             With(walker, generated.Level, (plan.X, plan.Z)), seed, BalanceFor(walker), chests: generated.Chests, teleporters: [plan]);
         var middle = generated.Level.CellCenter(plan.X, plan.Z);

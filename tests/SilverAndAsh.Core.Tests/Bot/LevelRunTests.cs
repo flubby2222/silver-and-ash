@@ -65,8 +65,15 @@ public class LevelRunTests
     [Fact]
     public void AllRooms_EntersEveryRoom_TakesEverything_AndClimbsTheStairs()
     {
+        var level = Zero.Build(Seed, Small);
+        Assert.Contains(level.Rooms, room => room.Kind == RoomKind.Secret);
+        Assert.Contains(level.Doors, door => door.Kind == DoorKind.Cracked);
+        Assert.NotNull(level.Well);
+
         var run = AllRooms.Value;
 
+        Assert.True(run.Numbers.Locks > 0, "no lock in this level");
+        Assert.True(run.Numbers.KeysLeft > 0, "no key to spare in this level");
         Assert.Equal(FightEnd.Won, run.End);
         Assert.Equal(run.Numbers.Rooms, run.Numbers.RoomsEntered);
         Assert.Empty(run.Unreached);
