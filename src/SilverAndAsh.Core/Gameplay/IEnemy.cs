@@ -88,6 +88,12 @@ internal interface IEnemy : ITarget
     void PlaceAt(Vector3 position);
 
     /// <summary>
+    /// The cell below a player it cannot get to where it waits for him, or that it goes to for that (issue #535); null: none.
+    /// The others keep out of it.
+    /// </summary>
+    (int X, int Z)? WaitingCell => null;
+
+    /// <summary>
     /// Puts it over the point <paramref name="floor"/> (the middle of a cell, at its floor) and hides it there, the
     /// way of its kind (issues #424 and #445): a ghoul inside the floor, a bat - at its hovering height - inside the
     /// ceiling of that cell in <paramref name="level"/>. An enemy that never hides (Gorm) stays where and as it is.

@@ -65,6 +65,15 @@ public partial class HeightWaysTests
     /// <summary>A hall with that ground, the walker at <paramref name="start"/> and a player at <paramref name="player"/>, both on their feet there.</summary>
     private static (GameWorld World, IEnemy Enemy) Hall(Ground ground, float high, Walker walker, Vector3 start, Vector3 player)
     {
+        var world = HallWith(ground, high, walker, [Level.ToGrid(start.X, start.Z)], player);
+        var enemy = Assert.Single(world.Enemies);
+        enemy.PlaceAt(start);
+        enemy.TakeDamage(0, []);   // it knows of him, wherever he stands
+        return (world, enemy);
+    }
+
+    private static GameWorld HallWith(Ground ground, float high, Walker walker, (int X, int Z)[] at, Vector3 player)
+    {
         var cells = new Cell[Width, Depth];
         for (var x = 0; x < Width; x++)
         {
@@ -74,7 +83,6 @@ public partial class HeightWaysTests
             }
         }
 
-        (int X, int Z)[] at = [Level.ToGrid(start.X, start.Z)];
         var level = new Level(
             cells, 0, 0, ghoulCells: walker is Walker.Ghoul or Walker.StrongGhoul ? at : null,
             wardenCells: walker == Walker.CryptWarden ? at : null, skeletonCells: walker == Walker.CrossbowSkeleton ? at : null);
@@ -82,10 +90,7 @@ public partial class HeightWaysTests
         var strength = balance.Variants.Ghoul with { MinDistance = 0, Chance = walker == Walker.StrongGhoul ? 1f : 0f, ChancePerStep = 0f, MaxChance = 1f };
         var world = new GameWorld(level, 0, balance with { Variants = balance.Variants with { Ghoul = strength } }) { PlayersCannotDie = true };
         world.Player.PlaceAt(player);
-        var enemy = Assert.Single(world.Enemies);
-        enemy.PlaceAt(start);
-        enemy.TakeDamage(0, []);   // it knows of him, wherever he stands
-        return (world, enemy);
+        return world;
     }
 
     /// <summary>
