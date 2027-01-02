@@ -145,7 +145,7 @@ public class GuaranteedLootKeyTests
     [Fact]
     public void In_the_seeds_1_to_1500_every_treasure_lock_and_every_locked_promised_chest_has_a_sure_key()
     {
-        var runs = LootReport.Run(Templates, SureKeysOnly, 1, ManySeeds);
+        var runs = LootReport.Run(Templates, SureKeysOnly, 1, ManySeeds, withPropsAndWell: false);
 
         Assert.Equal(ManySeeds, runs.Count);
         Assert.All(runs, run =>

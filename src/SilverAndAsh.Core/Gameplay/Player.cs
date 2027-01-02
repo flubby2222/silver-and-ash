@@ -41,7 +41,7 @@ public sealed partial class Player
         _skills = balance.Skills;
         _consecratedFireRate = balance.ConsecratedAmmo.FireRateMultiplier;
         Position = level.PlayerStartPosition;
-        LastStoodAt = Position.Y;
+        LastFooting = Position;
         PreviousPosition = Position;
 
         Health = _player.MaxHealth;
@@ -141,7 +141,7 @@ public sealed partial class Player
     internal void TeleportTo(Vector3 feet)
     {
         PlaceAt(feet);
-        LastStoodAt = feet.Y;
+        LastFooting = feet;
         _pullTicksLeft = 0;
         _dashTicksLeft = 0;
         _dodgeTicksLeft = 0;
@@ -187,7 +187,10 @@ public sealed partial class Player
     /// So an enemy can tell somebody standing on a chair from somebody jumping as high (<see cref="RaisedStand"/>, issue #1780).
     /// A prop whose edge lifts the feet while the player still flies upwards does not count: nobody stands there yet.
     /// </summary>
-    internal float LastStoodAt { get; private set; }
+    internal float LastStoodAt => LastFooting.Y;
+
+    /// <summary>The feet where the player stands or, in the air, stood last - at the same moment as <see cref="LastStoodAt"/>.</summary>
+    internal Vector3 LastFooting { get; private set; }
 
     /// <summary>
     /// True while the speed bonus of a perfect jump is active: from a perfectly timed jump
@@ -1010,7 +1013,7 @@ public sealed partial class Player
         (Position, Velocity, var grounded) = MoveUpOrDown(gravity, boxes);
         IsGrounded = grounded;
         // Flying upwards past the edge of a prop also counts as grounded (the step lifts the feet), but nobody stands there yet.
-        LastStoodAt = grounded && Velocity.Y <= 0f ? Position.Y : LastStoodAt;
+        LastFooting = grounded && Velocity.Y <= 0f ? Position : LastFooting;
         _ticksInAir = grounded ? 0 : _ticksInAir + 1;
 
         // A dash up or down ends where ceiling or floor stop it - but not at the foot of a step or on stairs (issue #1420).
