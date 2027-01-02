@@ -22,6 +22,8 @@ Issue [#1033](https://github.com/flubby2222/silver-and-ash/issues/1033), Einordn
 
 > **Nachtrag 2026-12-25 (Issues #1584 und #1618):** Der Abschnitt „Unverwundbarkeit“ (Teil A) nennt einen Fall noch nicht: Solange Gorm in Phase 2 brüllt (`gorm.roarTime`), ist er unverwundbar (`Gorm.Deflects`). Er nimmt keinen Schaden und keine Effekte an, laufende Effekte enden mit dem Brüllen, Schüsse, Messer und Schläge prallen ab. Was abprallt, zählt nicht für die Combo und bricht sie nicht ab; ihre Zeit steht so lange.
 
+> **Nachtrag 2027-01-02 (Issue #1088, vorläufig):** Der Stun hat jetzt seine Schonzeit; die Zeile „Schonzeit“ der Tabelle vom 2026-12-24 ist für ihn damit überholt. Ein laufender Stun wird nie erneuert, und nach seinem Ende nimmt der Gegner 1,5 s lang keinen neuen an (`statusEffects.stun.graceSeconds`). Das gilt für jeden Gegner, den der Stun festhält, nicht für Gorm: Er wird nur verlangsamt (#1594). Das Taumeln und der Konter sind unverändert; eine Schonzeit sperrt nur denselben Zustand. Messung: [balancing.md](../balancing.md).
+
 **So ist das Dokument gebaut:**
 
 - **Teil A (Abschnitte 1 bis 3) ist im Code belegt.** Jede Aussage nennt die Datei. Was ich nicht gefunden habe, steht als „nicht gefunden“ da.

@@ -509,17 +509,24 @@ public sealed partial class GameWorld
     /// <summary>
     /// Puts a status effect of <paramref name="kind"/> from <paramref name="source"/> on <paramref name="enemy"/> for its
     /// duration from the balance values (issue #504), refreshing one that already lasts. A dead enemy takes none; then
-    /// this returns false - as for a kind that acts on the attacker (issue #510: Leech); neither reports anything.
-    /// Weapons with an effect set it off through here (issue #505); tests may call it directly.
+    /// this returns false - as for a kind that acts on the attacker (issue #510: Leech), and for a stun on an enemy that
+    /// one still holds or that has its time of grace after one (issue #1088, <see cref="Stun.BeginGrace"/>); none of
+    /// these reports anything. Weapons with an effect set it off through here (issue #505); tests may call it directly.
     /// </summary>
     internal bool ApplyStatus(IEnemy enemy, StatusKind kind, Player source)
     {
-        if (enemy.IsDead || enemy.Deflects || WeaponEffects.ActsOnTheAttacker(kind))   // Leech (issue #510) is no state on the enemy
+        // Leech (issue #510) is no state on the enemy. Only a stun is ever immune (issue #1088).
+        if (enemy.IsDead || enemy.Deflects || WeaponEffects.ActsOnTheAttacker(kind) || enemy.Status.IsImmuneTo(kind))
         {
             return false;
         }
 
         enemy.Status.Apply(kind, StatusTicks(kind), source.Id);
+        if (kind == StatusKind.Stun)
+        {
+            Stun.BeginGrace(enemy.Status, WeightClasses.Of(enemy), Balance.StatusEffects.Stun);
+        }
+
         _events.Add(new StatusApplied(enemy.Id, kind, source.Id));
         return true;
     }

@@ -702,6 +702,13 @@ public sealed record StunBalance
     /// with a grave chill at the same time only the stronger slow counts.
     /// </summary>
     public float GormSlow { get; init; } = 0.2f;
+
+    /// <summary>
+    /// Seconds after a stun has run out in which no new one takes hold, on every enemy a stun holds - not Gorm, whom it
+    /// only slows (issue #1088). A hit while their stun runs never renews it, whatever this value is; 0: the next one
+    /// takes hold as soon as it has run out.
+    /// </summary>
+    public float GraceSeconds { get; init; } = 1.5f;
 }
 
 /// <summary>
