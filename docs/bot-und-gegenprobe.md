@@ -175,7 +175,7 @@ Die Dauer ist damit keine Spielzeit eines Menschen, sondern ein Vergleichswert z
 
 Gleicher Seed, gleiche Werte, gleiches Ergebnis; `--parallel` ändert nichts daran (`LevelRunTests`). Was die Tabelle zählt und mittelt, prüft `LevelRunTableTests`.
 
-**Neben dem Balance-Report lesen:** Dessen Zeile *Silver / Total* zählt nur, was Gegner fallen lassen. `silver found` enthält dazu das Silber aus Props (dort eine eigene Zeile) und Gorms Haufen (`gorm.silverMin` bis `silverMax`, dort gar nicht). Gorms Silber kommt erst am Ende, vor ihm ist es nicht auszugeben. Seine *Experience* ist die ohne Mehrfach- und Combo-Bonus. Er rechnet außerdem ab Seed 0, `run` üblicherweise ab 1.
+**Neben dem Balance-Report lesen:** Dessen Zeile *Silver / Total* zählt nur, was Gegner fallen lassen. `silver found` enthält dazu das Silber aus Props und Gorms Haufen (`gorm.silverMin` bis `silverMax`); zu vergleichen ist deshalb die Zeile *All sources, all taken* (#1886), die davon ausgeht, dass man alles einsammelt. Gorms Silber kommt erst am Ende, vor ihm ist es nicht auszugeben. Seine *Experience* ist die ohne Mehrfach- und Combo-Bonus. Er rechnet außerdem ab Seed 0, `run` üblicherweise ab 1.
 
 ### Vor Gorm stehen (`gorm`)
 
