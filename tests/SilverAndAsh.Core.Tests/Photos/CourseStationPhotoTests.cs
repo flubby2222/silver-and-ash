@@ -66,10 +66,10 @@ public class CourseStationPhotoTests
         return Vector3.Dot(d, world.Player.View.FlatRight) / depth / (tanV * Aspect);
     }
 
-    // The limit for what must stay clear of the player's hands, down the picture (see DownThePicture): 60 % of its height.
-    // A round value with room above the gloves, whose highest point on the photo is worked out from the models in
-    // The_limit_for_the_hands_lies_above_both_gloves (issue #746). The weapons do not count: the blade reaches higher.
-    private const float HandsTop = 0.2f;
+    // The limit for what must stay clear of the player's hands, down the picture (see DownThePicture): 59.5 % of its
+    // height, just above the two gloves. Their highest point on the photo is 59.9 % (issue #746), worked out from the
+    // models in The_limit_for_the_hands_lies_above_both_gloves. The weapons do not count: the blade reaches higher.
+    private const float HandsTop = 0.19f;
 
     /// <summary>
     /// The highest point of the two gloves (the cuffs with their hands) on the photo <paramref name="scene"/>, down the
