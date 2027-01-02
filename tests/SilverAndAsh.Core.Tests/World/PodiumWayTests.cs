@@ -9,9 +9,9 @@ namespace SilverAndAsh.Core.Tests.World;
 
 /// <summary>
 /// Issue #1883, the rule of the rooms: every floor a player gets to, an enemy on the floor gets to as well, and comes back
-/// from. Else one would be safe from the ghoul and the crypt warden up there. Checked for every room template with the
-/// way-finding of the game (<see cref="Pathfinder"/>). The rule is about floor cells: props and fixed fittings one can
-/// climb are not part of it.
+/// from. Else one would be safe from the ghoul up there, and far enough from the edge from the crypt warden, too. Checked for
+/// every room template with the way-finding of the game (<see cref="Pathfinder"/>). The rule is about floor cells: props and
+/// fixed fittings one can climb are not part of it.
 /// </summary>
 public class PodiumWayTests
 {
@@ -25,6 +25,9 @@ public class PodiumWayTests
     private const string PodiumWithoutAWay = "#########\n#33.....#\n#33.....#\n#.......#\n#.......#\n####+####";
 
     private const string PodiumWithSteps = "#########\n#3321...#\n#33.....#\n#.......#\n#.......#\n####+####";
+
+    // Three cells each way: from the cell in the corner the edge is 5 m away.
+    private const string WidePodiumWithoutAWay = "#########\n#333....#\n#333....#\n#333....#\n#.......#\n####+####";
 
     // The same the other way round: one jumps down into the pit and only a player gets out again.
     private const string PitWithoutAWay = "#########\n#__.....#\n#__.....#\n#.......#\n#.......#\n####+####";
@@ -82,15 +85,18 @@ public class PodiumWayTests
         Assert.All(findings, finding => Assert.EndsWith("a walker gets there and finds no way back", finding, StringComparison.Ordinal));
     }
 
-    // What the rule is there for, in the ticks of the game: up there without a way nobody strikes a player.
+    // What the rule is there for, in the ticks of the game: up there without a way no ghoul strikes a player. The warden waits
+    // at the foot of the podium (issue #535), and from there its ring of light reaches a low floor (issue #1780), but no
+    // farther: on the wide podium a player 5 m from the edge is safe from it, too.
     [Theory]
     [InlineData("ghoul", PodiumWithoutAWay, false)]
     [InlineData("ghoul", PodiumWithSteps, true)]
     [InlineData("strong ghoul", PodiumWithoutAWay, false)]
     [InlineData("strong ghoul", PodiumWithSteps, true)]
-    [InlineData("warden", PodiumWithoutAWay, false)]
+    [InlineData("warden", PodiumWithoutAWay, true)]
     [InlineData("warden", PodiumWithSteps, true)]
-    public void A_player_on_the_podium_is_struck_only_where_there_is_a_way_up(string enemy, string map, bool struck)
+    [InlineData("warden", WidePodiumWithoutAWay, false)]
+    public void A_player_on_the_podium_is_struck_only_by_a_way_up_or_by_the_ring_from_below(string enemy, string map, bool struck)
     {
         var generated = new RoomPreview(TestRoom(map), withEnemies: false).Build(1, Balance.Default);
         var ring = RoomPreview.Ring;

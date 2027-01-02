@@ -188,7 +188,7 @@ Ein Raum mit eigener Geschichte bekommt sie als Datei neben seiner Vorlage; das 
 
 ## Podeste: ein Weg für Bodengegner (Issue #1883)
 
-Vorläufige Entscheidung der Leitung vom 02.01.2027. **Jede Bodenfläche, auf die ein Spieler kommt, erreichen auch Bodengegner, und sie kommen von dort wieder zurück.** Sonst wäre man dort vor Ghul und Gruftwächter sicher.
+Vorläufige Entscheidung der Leitung vom 02.01.2027. **Jede Bodenfläche, auf die ein Spieler kommt, erreichen auch Bodengegner, und sie kommen von dort wieder zurück.** Sonst wäre man dort vor dem Ghul sicher und weit genug von der Kante auch vor dem Gruftwächter. Der wartet unten an der Kante (#535); von dort trifft sein Lichtring auch auf einem niedrigen Podest (`ringRadius` und `raisedStand.reach` in `balance.json`).
 
 - **Beim Zeichnen:** Höher als eine Stufe (0,4 m) kommen Gegner nicht. Vor ein Podest `2` oder `3` gehören Stufen (`.123`), aus einer Grube führt für sie heute kein Weg.
 - **Prüfung:** `PodiumWayTests` geht mit der Wegsuche des Spiels über alle Vorlagen und nennt Raum und Zelle.
