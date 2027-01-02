@@ -306,15 +306,23 @@ public class TeleporterFarTests
         });
     }
 
-    // In one or two levels of a thousand the entrance lies beyond the wall round the corner of an L-shaped hall: looking that way
-    // one would arrive with the face to the wall. It looks south instead, down the hall.
+    // Beside the best place of an L-shaped hall the entrance lies beyond the wall round its corner: looking that way one
+    // would arrive with the face to the wall. It looks south instead, down the hall. In the game this does not happen at
+    // present (none in 8000 seeds): it took an enemy on the best place, and since issue #1012 no point for enemies lies
+    // there. The rule stays for rooms to come, whose middle may be taken or lie beside a wall; so here the test puts a ghoul
+    // on the place chosen first.
     [Theory]
     [InlineData(2451, 1)]      // the entrance and the wall to the east
     [InlineData(695, -1)]      // and to the west
     public void With_a_wall_on_the_way_to_the_entrance_it_looks_another_way(int seed, int side)
     {
-        var level = Catacombs.Build(seed, Balance.Default);
+        var built = Catacombs.Build(seed, Balance.Default);
+        var first = Far(built);
+        var ghouls = built.Level.GhoulPositions.Select(at => Level.ToGrid(at.X, at.Z)).Append((first.X, first.Z));
+        var level = TeleporterPlacement.PlaceFar(Without(built) with { Level = built.Level.WithEnemies(ghouls, []) });
         var plan = Far(level);
+
+        Assert.NotEqual((first.X, first.Z), (plan.X, plan.Z));
 
         Assert.True(level.Level[plan.X + side, plan.Z].IsSolid, "counter-check: a wall towards the entrance");
         Assert.Equal(new System.Numerics.Vector2(0f, 1f), plan.Facing);

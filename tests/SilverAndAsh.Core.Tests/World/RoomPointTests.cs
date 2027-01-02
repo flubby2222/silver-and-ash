@@ -254,6 +254,46 @@ public class RoomPointTests
         Assert.Contains(OnTheGround(without), cell => !points.Contains(cell));
     }
 
+    /// <summary>The points keep these rules by themselves; on free floor the placement has to. So here no room has points.</summary>
+    [Fact]
+    public void On_free_floor_enemies_keep_their_spacing_and_stay_off_the_props_and_the_boss()
+    {
+        var crowded = Difficulty with { BudgetNear = 40, BudgetFar = 40, BudgetBoss = 200 };
+        var pairs = 0;
+        for (var seed = 0; seed < 20; seed++)
+        {
+            var layout = LevelGenerator.Generate(Templates, seed, Balance.Default.Layout);
+            var placed = EnemyPlacement.Populate(WithPoints(layout, room => room with { GhoulSlots = [], BatSlots = [] }), crowded);
+            var enemies = OnTheGround(placed).Concat(InTheAir(placed)).ToList();
+            foreach (var room in layout.Rooms)
+            {
+                var here = enemies.Where(room.FloorCells.Contains).ToList();
+                Assert.DoesNotContain(here, room.HasPropPlace);
+                Assert.DoesNotContain(here, cell => room.BossSlots?.Contains(cell) == true);
+                foreach (var (enemy, index) in here.Select((enemy, index) => (enemy, index)))
+                {
+                    Assert.All(here.Skip(index + 1), other => Assert.True(
+                        Metres(enemy, other) >= crowded.Spacing, $"seed {seed}: {enemy} and {other} in {room.TemplateName}"));
+                    pairs += here.Count - index - 1;
+                }
+            }
+        }
+
+        Assert.True(pairs > 10_000, $"Only {pairs} pairs.");
+    }
+
+    [Fact]
+    public void Without_any_spacing_two_enemies_still_never_share_a_cell()
+    {
+        var layout = LevelGenerator.Generate(Templates, 5, Balance.Default.Layout);
+
+        var placed = EnemyPlacement.Populate(layout, Difficulty with { Spacing = 0f });
+
+        var enemies = OnTheGround(placed).Concat(InTheAir(placed)).ToList();
+        Assert.True(enemies.Count > 20, $"Only {enemies.Count} enemies.");
+        Assert.Equal(enemies.Count, enemies.Distinct().Count());
+    }
+
     [Fact]
     public void Chests_stand_on_the_points_for_loot_and_another_seed_takes_another_one()
     {

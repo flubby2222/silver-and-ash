@@ -91,7 +91,7 @@ public class RoomHeightTests
     [InlineData("ceiling: 8.5\n", RoomKind.Combat, 1, "A ceiling of 8.5 m is not allowed in a combat room: between 3.5 m and 8 m.")]
     [InlineData("ceiling: -6\n", RoomKind.Corridor, 1, "A ceiling of -6 m is not allowed in a corridor room")]
     [InlineData("ceiling: 4.5\n\nceiling: 6\n", RoomKind.Combat, 3, "Second 'ceiling' line")]
-    [InlineData("height: 4.5\n", RoomKind.Combat, 1, "Unknown setting 'height'. Allowed: 'ceiling', 'concept', 'idea', 'layout'.")]
+    [InlineData("height: 4.5\n", RoomKind.Combat, 1, "Unknown setting 'height'. Allowed: 'ceiling', 'concept', 'entrance', 'idea', 'layout'.")]
     public void A_wrong_line_is_refused_with_its_line_and_what_is_wrong(string settings, RoomKind kind, int line, string problem)
     {
         var error = Assert.Throws<LevelFormatException>(() => Parse(settings, kind));
