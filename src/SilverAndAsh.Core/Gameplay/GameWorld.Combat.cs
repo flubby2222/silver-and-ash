@@ -45,45 +45,43 @@ public sealed partial class GameWorld
         var kills = new AttackKills();
         var staggering = new List<(IEnemy Enemy, bool Countered)>();
         var struckTogether = new HashSet<int>(); // complete once the loop is through, long before anything has flown
-        foreach (var target in Targets.Where(target => target.IsHittable).ToList())
+        foreach (var (target, helped) in MetBy(swing, values))
         {
-            if (MeleeStrike.Hits(Level, swing.Origin, swing.Direction, target.Body, values))
+            if (target.Deflects)
             {
-                if (target.Deflects)
-                {
-                    DeflectBlow(target, attacker, swing.Weapon, swing.Origin);
-                    continue;
-                }
+                DeflectBlow(target, attacker, swing.Weapon, swing.Origin);
+                continue;
+            }
 
-                struckTogether.Add(target.Id);
+            struckTogether.Add(target.Id);
 
-                // A melee weapon hits the whole body at once - it has no headshot, only a weak spot of its own (BlowOn).
-                // Whether it comes in time is asked before the damage: a blow that kills counters as well.
-                var inTime = Counters(target, swing.Charge);
-                var staggers = false;
-                var counters = false;
-                if (Damage(target, BlowOn(target, swing, values), attacker, kills, out var dealt, inTime))
-                {
-                    var (point, direction) = ContactOf(target.Body, swing.Origin);
-                    SayGuarded(target, attacker, swing.Weapon, point, direction);
-                    struck.Add(target, dealt);
-                    staggers = Staggers(target, attacker.StaggerChance(swing.Charge));
-                    counters = inTime;
-                }
+            // A melee weapon hits the whole body at once - it has no headshot, only a weak spot of its own (BlowOn).
+            // Whether it comes in time is asked before the damage: a blow that kills counters as well.
+            var inTime = Counters(target, swing.Charge);
+            var staggers = false;
+            var counters = false;
+            var blow = BlowOn(target, swing, values);
+            if (Damage(target, helped ? blow with { Zone = HitZone.Body } : blow, attacker, kills, out var dealt, inTime))
+            {
+                var (point, direction) = ContactOf(target.Body, swing.Origin);
+                SayGuarded(target, attacker, swing.Weapon, point, direction);
+                struck.Add(target, dealt);
+                staggers = Staggers(target, attacker.StaggerChance(swing.Charge));
+                counters = inTime;
+            }
 
-                if (counters)
-                {
-                    Counter((IEnemy)target, attacker, swing, struckTogether);
-                }
-                else if (!AwaitsItsCounter(target))
-                {
-                    PushOrPull(target, attacker, swing, struckTogether);
-                }
+            if (counters)
+            {
+                Counter((IEnemy)target, attacker, swing, struckTogether);
+            }
+            else if (!AwaitsItsCounter(target))
+            {
+                PushOrPull(target, attacker, swing, struckTogether);
+            }
 
-                if (staggers || counters)
-                {
-                    staggering.Add(((IEnemy)target, counters));
-                }
+            if (staggers || counters)
+            {
+                staggering.Add(((IEnemy)target, counters));
             }
         }
 
@@ -93,6 +91,26 @@ public sealed partial class GameWorld
 
         // After the targets: a prop still guards what stands behind it from the very blow that breaks it.
         StrikePropsWithMelee(swing, attacker);
+    }
+
+    // What a swing meets: every target in the weapon's cone. Only if that is nobody at all, the aim help may name one enemy
+    // just outside it (issue #1029) - marked as helped, so it never counts on a weak spot.
+    private IEnumerable<(ITarget Target, bool Helped)> MetBy(MeleeSwung swing, MeleeBalance values)
+    {
+        var nobody = true;
+        foreach (var target in Targets.Where(target => target.IsHittable).ToList())
+        {
+            if (MeleeStrike.Hits(Level, swing.Origin, swing.Direction, target.Body, values))
+            {
+                nobody = false;
+                yield return (target, false);
+            }
+        }
+
+        if (nobody && MeleeAssist.Pick(Level, swing.Origin, swing.Direction, Enemies, values, Balance.MeleeAssist) is { } near)
+        {
+            yield return (near, true);
+        }
     }
 
     // What a melee blow is worth on this target: the whip's damage also hangs on how far away it stands (issue #1044),

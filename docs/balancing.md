@@ -2619,3 +2619,45 @@ Stellschraube, nicht geändert: Soll Legendary häufiger sein, bekommen die vers
 - **Niedrige Decke:** Unter 3,5 bis 4 m stößt man beim Sprung von einem hohen Prop an und weicht dem Ghul nicht mehr aus. Betroffen ist nur das Geheimversteck (4 m, Urne und Kerzenständer); die Räume sind 6 m hoch, in den Gängen stehen keine Props.
 
 Stellschraube: `raisedStand.reach` 0 schaltet die Regel ab; 1,1 ließe Kistenstapel und Stuhl wieder sicher sein.
+
+## Zielhilfe im Nahkampf (#1029, Versuch, ab Werk aus)
+
+**Regel:** Trifft ein Nahkampfhieb **niemanden** (keinen Gegner und keine Übungspuppe), nimmt er doch **einen** Gegner, der knapp außerhalb des Kegels steht: höchstens `meleeAssist.extraAngle` Grad neben seiner Seite (von der Kegelspitze gemessen, nach jeder Seite) oder `meleeAssist.extraRange` Meter hinter seiner Reichweite. Von mehreren ist es der, der dem Blick am nächsten ist. Die Kamera dreht sich nicht.
+
+- Was einen Hieb aufhält, hält auch die Hilfe auf: Wände, Props, Gittertüren.
+- **Keine Schwachstelle:** Ein so gewonnener Treffer zählt nie auf die Wunde des Gruftwächters. Einen Kopftreffer hat der Nahkampf ohnehin nicht.
+- Sonst ist es ein voller Treffer: Schaden, Taumeln, Stoßen, Ziehen, Waffeneffekt, Combo, und ein geladener Hieb kontert im richtigen Moment.
+- Nie auf Gorm, während er brüllt (der Hieb würde abprallen), nie auf Übungspuppen.
+- Zerschlagene Props, zerschlagene Blutgeschosse und rissige Wände zählen nicht als „jemand“.
+
+| Wert | ab Werk | vorgeschlagen für den Spieltest | Grenze |
+|---|---|---|---|
+| `meleeAssist.extraAngle` | **0** (aus) | 8° | 30° |
+| `meleeAssist.extraRange` | **0** (aus) | 0,3 m | 1 m |
+
+**Einschalten:** in `assets/balance.json` (im `.zip` neben `SilverAndAsh.Game.exe`, siehe *Wo liegt die Datei?*) den Block ändern, speichern, Spiel neu starten; in der Testversion genügt **F5**:
+
+```jsonc
+"meleeAssist": { "extraAngle": 8, "extraRange": 0.3 }
+```
+
+**Gemessen** mit `dotnet run tools/melee-near-misses.cs -- --swings 2000 --aim-error 10 --help 5:0.15,8:0.3,12:0.5` (und mit `--aim-error 20`): echte Ticks, offene Halle, ein Gegner. Der Spieler ist ein Modell: Er sieht den Gegner 0,2 s alt, zielt um 10° bzw. 20° gestreut daneben und schätzt den Abstand auf 0,35 m genau.
+
+Anteil der Hiebe ohne Schaden, in Klammern der Anteil der Fehlschläge des reinen Kegels, den die Hilfe zum Treffer gemacht hat (Streuung 10° / 20°):
+
+| Waffe, Gegner | ohne Hilfe | 5°, 0,15 m | **8°, 0,3 m** | 12°, 0,5 m |
+|---|---|---|---|---|
+| Klinge, Ghul | 0,6 % / 15,3 % | 0,1 % (92) / 7,8 % (49) | **0,0 % (100) / 4,8 % (69)** | 0,0 % (100) / 2,3 % (85) |
+| Klinge, Fledermaus | 48,5 % / 50,4 % | 43,4 % (11) / 43,5 % (14) | **38,3 % (21) / 37,9 % (25)** | 19,9 % (59) / 21,7 % (57) |
+| Keule, Ghul | 0,2 % / 2,0 % | 0,1 % (71) / 0,5 % (76) | **0,0 % (100) / 0,4 % (84)** | 0,0 % (100) / 0,1 % (97) |
+| Keule, Fledermaus | 47,2 % / 50,5 % | 41,3 % (11) / 42,4 % (12) | **38,8 % (20) / 40,7 % (19)** | 32,9 % (32) / 31,3 % (36) |
+| Axt, Ghul | 0 % / 0 % | – | – | – |
+| Axt, Fledermaus | 40,0 % / 42,1 % | 36,0 % (10) / 38,2 % (9) | **32,2 % (20) / 34,8 % (17)** | 15,6 % (61) / 18,9 % (55) |
+| Peitsche, Ghul | 4,8 % / 29,0 % | 0,4 % (92) / 11,2 % (61) | **0,1 % (99) / 5,7 % (80)** | 0,0 % (100) / 2,9 % (90) |
+| Peitsche, Fledermaus | 20,5 % / 54,8 % | 5,7 % (72) / 34,4 % (38) | **2,4 % (88) / 24,5 % (56)** | 0,8 % (97) / 16,1 % (71) |
+
+**Warum 8° und 0,3 m:** Am Boden verschwinden damit die meisten knappen Fehlschläge (bei 10° Streuung fast alle, bei 20° zwei Drittel bis vier Fünftel). An der Fledermaus bleibt es beim Helfen im Kleinen (ein Fünftel), weil dort meist die Länge um rund 50 cm fehlt; 12° und 0,5 m fingen mehr, machen die Klinge aber ein Fünftel länger.
+
+**Die Peitsche ist dabei:** Ihre Trefferform ist derselbe Kegel. Sie ist die Waffe, mit der man seitlich daneben schlägt, und sie gewinnt am meisten: 8° sind an ihrem Ende rund 1,2 m nach jeder Seite (bei der Klinge 0,6 m), und ein geholfener Treffer zieht den Gegner heran. Fühlt sich das zu stark an, sind 5° die nächste Stufe.
+
+**Nicht bekannt:** wie weit ein Mensch wirklich daneben schlägt. Die Anteile hängen an den Annahmen des Modells; Wände, Gedränge, Sprünge und geladene Hiebe kommen in der Messung nicht vor. Entschieden wird im Spieltest (behalten, ändern, verwerfen); bei *behalten* folgt die Einstellung im Menü.

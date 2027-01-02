@@ -245,6 +245,9 @@ public sealed record Balance
     /// <summary>The counter: a stagger into an announced attack breaks it off and hurls the enemy back (issue #1087).</summary>
     public CounterBalance Counter { get; init; } = new();
 
+    /// <summary>Aim help for melee blows, an experiment for the playtest: off as delivered (issue #1029).</summary>
+    public MeleeAssistBalance MeleeAssist { get; init; } = new();
+
     /// <summary>The attacks of several enemies on one player: how far apart they land (issue #1403).</summary>
     public AttackTurnsBalance AttackTurns { get; init; } = new();
 
@@ -1834,6 +1837,20 @@ public sealed record MeleeBalance
     /// measured flat in metres (issue #202, the whip). 0 = the weapon pulls no one. An enemy already nearer stays put.
     /// </summary>
     public float PullTo { get; init; }
+}
+
+/// <summary>
+/// The aim help for melee blows (<see cref="Gameplay.MeleeAssist"/>, issue #1029): how far beside or beyond the cone of the
+/// weapon an enemy may stand for a blow that met nobody to take it all the same. The same for every melee weapon. Both 0
+/// (as delivered) = off.
+/// </summary>
+public sealed record MeleeAssistBalance
+{
+    /// <summary>Degrees beyond the side of the cone, to every side (measured from its tip, like <see cref="MeleeBalance.Angle"/>).</summary>
+    public float ExtraAngle { get; init; }
+
+    /// <summary>Metres beyond the reach of the weapon (<see cref="MeleeBalance.Range"/>).</summary>
+    public float ExtraRange { get; init; }
 }
 
 /// <summary>

@@ -694,6 +694,11 @@
     "knockbackTime": 0.25               // s the flight takes, at most 5
   },
 
+  "meleeAssist": {                      // aim help for melee blows (issue #1029, an experiment; off): a blow that met nobody takes one enemy just outside the cone
+    "extraAngle": 0,                    // degrees beyond the side of the cone, to every side (at most 30; 0 = off; proposed for the playtest: 8)
+    "extraRange": 0                     // m beyond the reach of the weapon (at most 1; 0 = off; proposed for the playtest: 0.3)
+  },
+
   "attackTurns": {                      // several enemies on one player: their attacks land one after the other (issue #1403; provisional); not Gorm, who fights alone
     "gap": 0.45,                        // s at least between two attacks landing: 0.25 s to react, about 0.1 s for screen and mouse, the rest for the step out of the way; 0 = they may land together
     "viewHalfAngle": 60,                // degrees to either side of where the player looks that count as seen (the picture shows 51 on a wide screen, a ghoul up close still reaches into it from 60)
