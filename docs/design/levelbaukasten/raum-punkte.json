@@ -2,7 +2,7 @@
   "title": "Punkte für Gegner und Beute in den Kampfräumen (Issue #1012)",
   "lines": [
     "Die Punkte sind von Hand gesetzt. Welche ein Durchlauf benutzt, entscheidet der Seed; in einem Raum stehen 3 bis 11 Gegner. Beute (C) liegt heute nur in Schatz- und Geheimräumen.",
-    "Blau: ruhige Eingangszone hinter jeder möglichen Tür, 6 × 4 m. Dort steht nie ein Gegner. Grundrisse von oben, ein Kästchen ist 2 × 2 m. Das Spiel dreht und spiegelt die Räume."
+    "Blau: ruhige Eingangszone hinter jeder möglichen Tür, 6 × 4 m. Dort liegt nie ein Gegnerpunkt. Grundrisse von oben, ein Kästchen ist 2 × 2 m. Das Spiel dreht und spiegelt die Räume."
   ],
   "blocks": [
     {
