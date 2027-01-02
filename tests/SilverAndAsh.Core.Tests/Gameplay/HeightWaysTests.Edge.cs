@@ -117,4 +117,17 @@ public partial class HeightWaysTests
             Assert.Equal(stand, world.CryptWardens.Select(warden => warden.Position));
         }
     }
+
+    // He steps back into the next cell: its own place is still the nearest, and that it waits there itself does not count.
+    [Fact]
+    public void When_the_player_steps_back_from_the_edge_the_warden_keeps_its_place()
+    {
+        var (world, _) = Hall(Ground.BareLedge, 2.5f, Walker.CryptWarden, new Vector3(13f, 0f, 3f), new Vector3(8.5f, 2.5f, 11f));
+        var stands = WaitsBelow(world, new Vector3(10f + WardenRadius, 0f, 11f)).Position;
+
+        world.Player.PlaceAt(new Vector3(7f, 2.5f, 11f));
+        RunTicks(world, PlayerInput.None, 3 * Second);
+
+        Assert.Equal(stands, world.CryptWardens[0].Position);
+    }
 }
