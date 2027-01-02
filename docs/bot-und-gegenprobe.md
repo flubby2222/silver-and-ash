@@ -692,7 +692,7 @@ Gemessen am 01.01.2027 mit `--modi alle` bei 100 % CPU-Last (gleiche Stände, `-
 | `slam` | 1..6 | 140 | |
 | `bat` | 1..6 | 40 | |
 | `stuck` | 1..6 | 265 | |
-| `gorm` | 1 | 37 | Gorm im Stehen und mit dem Bot, alle Waffen-Sätze |
+| `gorm` | 1 | 37 | |
 | `seeds` | 1..200 | 23 | |
 
 Der Standard-Aufruf (`fight` Seed 1, `prints`, `boss`, `death`, `furnished`, `hunt`) brauchte unter derselben Last 463 s Laufen. Dazu kommt das Bauen beider Stände (69 s). `--modi alle` brauchte 44 Minuten Laufen (noch ohne `gorm`). Wer etwas an Wurfmessern, Arenatüren, Bosstür, Fledermaus oder hängenden Gegnern ändert, nennt den passenden Modus in `--modi`.
