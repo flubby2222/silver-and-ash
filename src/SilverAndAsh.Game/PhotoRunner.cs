@@ -278,6 +278,8 @@ internal sealed class PhotoRunner
     {
         session.EnemyHealthBars = settings.EnemyHealthBars || setup.ShowsEnemyBars;
         session.ShowDamageNumbers = settings.DamageNumbers || setup.ShowsDamageNumbers;
+        // Every scene starts at the same picture time, so it looks the same alone and within '--photo all' (issue #231).
+        session.Seconds = 0f;
         session.StartScene(setup);
     }
 
