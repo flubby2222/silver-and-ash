@@ -214,6 +214,8 @@ public class PathfinderTests
     [InlineData(".....\nP.33.\n.....", 7f, 3.9f, 3, 2)]  // measured to the edge of the cell: below the target, not left of it
     [InlineData("P....\n...3.\n..33.\n...#.", 6.7f, 4.7f, 2, 1)]  // across the corner, to the edge, too
     [InlineData(".....\n.P3..\n.....", 5f, 3f, 1, 1)]    // four equally near: the one with the fewest steps
+    [InlineData("3P.33", 9f, 1f, 2, 0)]              // the ledge behind it does not matter
+    [InlineData("P.._..", 11f, 1f, 2, 0)]             // not into the pit: no way leads out of it again
     public void The_nearest_cell_it_gets_to(string map, float x, float z, int nearestX, int nearestZ)
     {
         var level = LevelParser.Parse(map);

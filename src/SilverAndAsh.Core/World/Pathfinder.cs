@@ -61,7 +61,8 @@ public static class Pathfinder
     /// <summary>
     /// The cell nearest to <paramref name="target"/> (on the ground plane, to its nearest edge) of all a way leads to from
     /// <paramref name="start"/> under the rules of <see cref="FindPath"/> - for a walker whose target stands where none leads
-    /// (issue #535). Of several equally near ones the one with the fewest steps to it, and none of those in
+    /// (issue #535). Only over ground it can come back over, too: in a pit without a way out it would be caught, and could not
+    /// follow the target any more. Of several equally near ones the one with the fewest steps to it, and none of those in
     /// <paramref name="taken"/>; if there is no other, the start itself.
     /// </summary>
     internal static (int X, int Z) NearestReachable(
@@ -81,7 +82,7 @@ public static class Pathfinder
 
             foreach (var (next, _) in Neighbours(level, current, stepHeight))
             {
-                if (known.Add(next))
+                if (CanGo(level, next, current, stepHeight) && known.Add(next))
                 {
                     open.Enqueue(next);
                 }
