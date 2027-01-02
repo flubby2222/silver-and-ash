@@ -194,8 +194,11 @@ internal sealed class HangingEnemies
         }
     }
 
+    /// <summary>The longest still spell of a kind seen so far (what <see cref="PrintLongest"/> names), or null.</summary>
+    internal StillSpell? Longest(string kind) => _longest.Longest(kind);
+
     /// <summary>Walks into the combat room until it seals, then stands where it came in and in the middle, then moves there.</summary>
-    private void InArena(LevelZero zero, int seed, int roomIndex, Report report, Seen seen)
+    internal void InArena(LevelZero zero, int seed, int roomIndex, Report report, Seen seen)
     {
         var world = zero.NewRun(seed, Play.Balance);
         var room = world.Rooms[roomIndex];
@@ -356,9 +359,13 @@ internal sealed class HangingEnemies
 
         watch.Walk(world);
         watch.WasWatched = true;
-        var spell = new StillSpell(watch.Kind.Name, place.Seed, place.Name, enemy.Id, (int)(world.Ticks - watch.Since), watch.Threshold);
-        var still = spell.Ticks;
         var queues = watch.Kind.Queues && Queued(world, enemy, prey, watch.Since, lastAttack);
+        watch.Press(world, queues);
+        var spell = new StillSpell(watch.Kind.Name, place.Seed, place.Name, enemy.Id, (int)(world.Ticks - watch.Since), watch.Threshold)
+        {
+            Pressed = watch.Pressed,
+        };
+        var still = spell.Ticks;
         if (!spell.Hangs)
         {
             if (!queues)
@@ -478,6 +485,9 @@ internal sealed class HangingEnemies
 
         public long Since { get; private set; }
 
+        /// <summary>The ticks since <see cref="Since"/> in which it stood pressed against another enemy, waiting its turn.</summary>
+        public int Pressed { get; private set; }
+
         public bool WasWatched { get; set; }
 
         public bool Reported { get; set; }
@@ -486,7 +496,16 @@ internal sealed class HangingEnemies
         {
             _ground.Clear();
             _ground.Add(enemy.Body.Position);
+            StartAnew(world);
+        }
+
+        /// <summary>Takes in whether it waits in this tick; the tick it starts anew in is no tick of the still spell.</summary>
+        public void Press(GameWorld world, bool waits) => Pressed += waits && world.Ticks > Since ? 1 : 0;
+
+        private void StartAnew(GameWorld world)
+        {
             Since = world.Ticks;
+            Pressed = 0;
         }
 
         /// <summary>Takes in where it is now: more than its radius from everywhere it has been, it starts anew.</summary>
@@ -496,7 +515,7 @@ internal sealed class HangingEnemies
             if (_ground.TrueForAll(place => Play.Distance(at, place) > kind.Radius))
             {
                 _ground.Add(at);
-                Since = world.Ticks;
+                StartAnew(world);
             }
         }
     }

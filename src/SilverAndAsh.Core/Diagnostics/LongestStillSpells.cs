@@ -10,6 +10,9 @@ public sealed record StillSpell(string Kind, int Seed, string Place, int EnemyId
 {
     /// <summary>It has stood still for the threshold or longer: a finding.</summary>
     public bool Hangs => Ticks >= Threshold;
+
+    /// <summary>So many of <see cref="Ticks"/> it stood pressed against another enemy, waiting its turn (issue #708).</summary>
+    public int Pressed { get; init; }
 }
 
 /// <summary>
@@ -46,9 +49,15 @@ public sealed class LongestStillSpells
 
     /// <summary>
     /// The line the bot prints for <paramref name="kind"/> after the last seed, e.g. "stuck: ghoul: 412 watched, longest
-    /// still without an attack 188 ticks (ghoul 17, seed 11, room 4 at the door), hangs from 192 ticks (4 short)".
+    /// still without an attack 188 ticks, 170 of them pressed against another enemy (ghoul 17, seed 11, room 4 at the
+    /// door), hangs from 192 ticks (4 short)"; the pressed ticks are named if there are any.
+    /// <paramref name="threshold"/> is only said without a spell: a spell carries its own.
     /// </summary>
     public string Line(string kind, int watched, int threshold) => Longest(kind) is { } longest
-        ? string.Create(CultureInfo.InvariantCulture, $"stuck: {kind}: {watched} watched, longest still without an attack {longest.Ticks} ticks ({longest.Kind} {longest.EnemyId}, seed {longest.Seed}, {longest.Place}), hangs from {threshold} ticks ({threshold - longest.Ticks} short)")
+        ? string.Create(CultureInfo.InvariantCulture, $"stuck: {kind}: {watched} watched, longest still without an attack {longest.Ticks} ticks{PressedPart(longest)} ({longest.Kind} {longest.EnemyId}, seed {longest.Seed}, {longest.Place}), hangs from {longest.Threshold} ticks ({longest.Threshold - longest.Ticks} short)")
         : string.Create(CultureInfo.InvariantCulture, $"stuck: {kind}: {watched} watched, longest still without an attack 0 ticks, hangs from {threshold} ticks");
+
+    private static string PressedPart(StillSpell spell) => spell.Pressed == 0
+        ? ""
+        : string.Create(CultureInfo.InvariantCulture, $", {spell.Pressed} of them pressed against another enemy");
 }
