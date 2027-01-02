@@ -59,6 +59,43 @@ public static class Pathfinder
     }
 
     /// <summary>
+    /// The cell nearest to <paramref name="target"/> (on the ground plane, to its nearest edge) of all a way leads to from
+    /// <paramref name="start"/> under the rules of <see cref="FindPath"/> - for a walker whose target stands where none leads
+    /// (issue #535). Of several equally near ones the one with the fewest steps to it.
+    /// </summary>
+    internal static (int X, int Z) NearestReachable(Level level, (int X, int Z) start, Vector3 target, float stepHeight)
+    {
+        var nearest = start;
+        var shortest = DistanceTo(start);
+        var known = new HashSet<(int X, int Z)> { start };
+        var open = new Queue<(int X, int Z)>(known);
+        while (open.TryDequeue(out var current))
+        {
+            var distance = DistanceTo(current);
+            if (distance < shortest)
+            {
+                (nearest, shortest) = (current, distance);
+            }
+
+            foreach (var (next, _) in Neighbours(level, current, stepHeight))
+            {
+                if (known.Add(next))
+                {
+                    open.Enqueue(next);
+                }
+            }
+        }
+
+        return nearest;
+
+        float DistanceTo((int X, int Z) cell)
+        {
+            var away = Vector2.Abs(Middle(cell) - new Vector2(target.X, target.Z)) - new Vector2(Level.CellSize / 2f);
+            return Vector2.Max(away, Vector2.Zero).Length();
+        }
+    }
+
+    /// <summary>
     /// Turns a cell path into the points to walk to: instead of stepping from cell centre to cell centre, it goes
     /// straight to the farthest point of the path that can be reached in a straight line by a body of
     /// <paramref name="radius"/>. Returns the world positions to walk to (the start itself is not included). A cell's

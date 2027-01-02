@@ -25,6 +25,7 @@ Neue Einträge kommen zuerst unter **Unveröffentlicht**. Beim Release wird dara
 
 ### Geändert
 - **Ghule kommen von mehreren Seiten (#1816, vorläufig):** Mehrere Ghule gehen auf dem Weg zu dir auseinander und kommen aus verschiedenen Richtungen, statt hintereinander in einer Reihe zu landen. In engen Räumen und wenn du im Kreis läufst, merkt man davon weniger.
+- **Betäuben hat eine Schonzeit (#1088, vorläufig):** Ein betäubter Gegner wird nicht erneut betäubt und bleibt danach 1,5 s davor geschützt. Gorm ist ausgenommen, ihn bremst die Betäubung nur.
 - **Tonkrug in Gorms Halle zerbricht (#1867):** Der Krug an der Westwand zerbricht durch Hieb, Schuss, Wurfmesser und Dash und gibt manchmal Silber. Er steht dafür gut einen Meter weiter an derselben Wand.
 - **Die Combo bringt mehr Schaden (#1797):** Ab dem 3., 6. und 10. Treffer im Wechsel macht jeder Treffer 10, 20 und 30 % mehr Schaden, auch mit kritischen Treffern. Vorher gab es ab 5, 10 und 15 Treffern mehr Erfahrung je Kill. Die Meldung dazu steht rechts neben dem Fadenkreuz.
 - **Die Peitsche ist Legendary (#1799):** Sie leuchtet orange statt lila und ist seltener: Sie ist in etwa jedem fünften bis siebten Lauf zu haben. Schaden, Reichweite und Tempo bleiben.

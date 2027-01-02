@@ -2693,3 +2693,147 @@ Stellschraube, nicht geändert: Soll Legendary häufiger sein, bekommen die vers
 - **Niedrige Decke:** Unter 3,5 bis 4 m stößt man beim Sprung von einem hohen Prop an und weicht dem Ghul nicht mehr aus. Betroffen ist nur das Geheimversteck (4 m, Urne und Kerzenständer); die Räume sind 6 m hoch, in den Gängen stehen keine Props.
 
 Stellschraube: `raisedStand.reach` 0 schaltet die Regel ab; 1,1 ließe Kistenstapel und Stuhl wieder sicher sein.
+
+## Schonzeit nach dem Stun (#1088, vorläufig)
+
+Auftrag vom 2026-12-09 („Ja, alle Gegner kurz“). Bisher setzte jeder Treffer mit Stun die 1,5 s neu; `MakeImmune` rief niemand auf.
+
+**Regel:** Ein laufender Stun wird nie erneuert, und nach seinem Ende nimmt der Gegner `statusEffects.stun.graceSeconds` lang keinen neuen an. Das gilt für Ghul, starken Ghul, Gruftwächter, Skelett und Fledermaus. Gorm nicht: Der Stun verlangsamt ihn nur (#1594). Ein abgewiesener Stun meldet nichts und trifft sonst wie immer; Flamme, Grabeskälte, Markierung, Taumeln und Konter sind unverändert.
+
+| Wert | vorher | jetzt |
+|---|---|---|
+| `statusEffects.stun.graceSeconds` | – (jeder Treffer erneuert) | **1,5 s** |
+
+**Gemessen** mit `dotnet run tools/stun-uptime.cs -- --minutes 5 --details` (Seed 1, echte Welten und Ticks): ein Gegner, ein stehender Spieler, der ohne Pause und ohne Fehlgriff angreift; 20 Angriffsarten, jede Seltenheitsstufe. „Handlungsunfähig“ zählt Stun, Zurückschleudern und Taumeln zusammen. Das ist die Obergrenze eines echten Kampfs, und der gleichmäßige Takt trifft das Konter-Fenster öfter, als ein Mensch es täte.
+
+**Beide Teile der Regel getrennt** (Mittel über alle Angriffe und Stufen ohne Gorm; Fernwaffen = reine Betäubungszeit, ohne Schub und Taumeln):
+
+| Regel | Handlungsunfähig, Mittel aller Angriffe | Betäubt, Mittel der Fernwaffen | Längste Strecke | Donnerbüchse, höchste Stufe | Wenigste Angriffe/min bei 25 % und Fernwaffe: Ghul / Gruftwächter / Skelett / Fledermaus |
+|---|---|---|---|---|---|
+| vorher (jeder Treffer erneuert) | 38,5 % | 24,8 % | 12,5 s | 73 % | 6,8 / 3,0 / 4,4 / 26,6 |
+| nur „nicht erneuern“ (Schonzeit 0) | 36,6 % | 24,0 % | 3,3 s | 73 % | 6,8 / 3,0 / 4,4 / 26,6 |
+| Schonzeit 0,5 s | 30,2 % | 17,9 % | 2,8 s | 39 % | 32,6 / 11,8 / 11,4 / 28,8 |
+| Schonzeit 1 s | 29,2 % | 17,4 % | 2,8 s | 39 % | 32,6 / 11,8 / 11,4 / 28,8 |
+| **Schonzeit 1,5 s (eingebaut)** | 28,4 % | 17,1 % | 2,8 s | 39 % | 32,6 / 11,8 / 11,4 / 28,8 |
+| Schonzeit 2,5 s | 25,4 % | 13,8 % | 2,8 s | 27 % | 38,6 / 14,6 / 12,2 / 29,6 |
+| Schonzeit 3 s | 24,8 % | 13,3 % | 2,8 s | 27 % | 38,6 / 14,6 / 12,2 / 29,6 |
+
+- **„Nicht erneuern“ allein** beendet die langen Strecken (12,5 → 3,3 s), nimmt aber kaum Betäubungszeit (24,8 → 24,0 %) und gibt dem Gegner keinen Angriff zurück: Der nächste Stun kommt einen Tick nach dem Ende.
+- **Erst die Schonzeit** gibt ihm Zeit zum Zuschlagen (Gruftwächter gegen Fernwaffen mindestens 11,8 statt 3,0 Angriffe je Minute) und senkt die Betäubungszeit auf 17,1 %.
+- **Der Stun lohnt sich weiter:** Handlungsunfähig im Mittel 28,4 % mit Stun, 15,9 % ohne; die Donnerbüchse hält auf höchster Stufe 39 % der Zeit.
+
+**Die Länge** (vorläufig, Stellschraube `graceSeconds`):
+
+- **1,5 s (eingebaut):** dieselbe Zahl wie beim Taumeln; nach jedem Stun bleibt mehr Zeit, als ein Hieb oder Schuss zum Ausholen braucht (höchstens 1,0 s, Gruftwächter und Skelett; Ring und Ghulruf des Gruftwächters brauchen mit 1,8 und 2 s länger).
+- **0,5 s:** misst sich fast gleich (Betäubungszeit 17,9 statt 17,1 %, dieselbe längste Strecke, dieselben Mindestangriffe), weil der Takt der Waffen gröber ist als der Unterschied. Nach einem Stun ist aber nur eine halbe Sekunde sicher.
+- **2,5 s:** der erste Wert, den man merkt: Donnerbüchse 27 statt 39 %, Betäubungszeit im Mittel 13,8 %, Gruftwächter 14,6 statt 11,8 Angriffe je Minute.
+
+### Vorher (jeder Treffer erneuert): schlechtester Gegner, handlungsunfähig % / längste Strecke s
+
+Spalte „ohne Stun“: derselbe Angriff mit einer Waffe ohne Effekt.
+
+| Angriff | ohne Stun | 10 % | 15 % | 20 % | 22,5 % | 25 % |
+|---|---|---|---|---|---|---|
+| Keule, getippt | 27 / 0,2 | 39 / 3,8 | 43 / 3,8 | 50 / 5,6 | 51 / 5,6 | 53 / 5,6 |
+| Keule, halb | 55 / 0,6 | 57 / 3,7 | 58 / 2,6 | 59 / 3,7 | 60 / 3,7 | 60 / 4,7 |
+| Keule, voll | 25 / 0,6 | 29 / 1,5 | 31 / 1,5 | 33 / 1,5 | 33 / 1,5 | 34 / 1,5 |
+| Jagdaxt, getippt | 0 / 0,0 | 18 / 3,2 | 26 / 3,2 | 37 / 3,2 | 38 / 3,2 | 41 / 4,0 |
+| Jagdaxt, halb | 46 / 0,7 | 41 / 4,4 | 40 / 4,4 | 40 / 4,4 | 41 / 4,4 | 42 / 5,8 |
+| Jagdaxt, voll | 18 / 0,7 | 22 / 1,5 | 25 / 1,5 | 26 / 1,5 | 27 / 1,5 | 29 / 1,5 |
+| Peitsche, getippt | 39 / 0,3 | 51 / 4,7 | 57 / 4,7 | 64 / 6,9 | 65 / 6,9 | 67 / 6,9 |
+| Peitsche, halb | 88 / 1,1 | 71 / 4,0 | 67 / 4,3 | 67 / 4,3 | 65 / 4,3 | 69 / 5,2 |
+| Peitsche, voll | 62 / 1,1 | 54 / 1,5 | 50 / 1,5 | 47 / 1,5 | 47 / 1,5 | 47 / 1,5 |
+| Gewehr | 0 / 0,0 | 8 / 2,9 | 13 / 2,9 | 17 / 4,3 | 19 / 4,3 | 22 / 5,7 |
+| Donnerbüchse | 0 / 0,0 | 52 / 1,5 | 65 / 1,5 | 69 / 1,5 | 71 / 1,5 | 73 / 1,5 |
+| Armbrust | 0 / 0,0 | 6 / 1,5 | 8 / 1,5 | 10 / 1,5 | 10 / 1,5 | 13 / 1,5 |
+| Messer | 0 / 0,0 | 11 / 2,5 | 16 / 3,5 | 22 / 3,5 | 23 / 3,5 | 26 / 3,5 |
+| Peitsche getippt + Donnerbüchse (beide Stun) | 39 / 0,3 | 66 / 5,9 | 76 / 8,8 | 82 / 12,5 | 83 / 12,5 | 85 / 12,5 |
+| Peitsche halb + Donnerbüchse (beide Stun) | 88 / 1,1 | 68 / 7,0 | 79 / 8,0 | 83 / 8,8 | 82 / 8,8 | 82 / 8,8 |
+| Keule getippt + Messer (beide Stun) | 27 / 0,2 | 44 / 3,5 | 52 / 3,5 | 60 / 6,7 | 61 / 6,7 | 63 / 6,7 |
+| Klinge voll (Taumeln) + Donnerbüchse (Stun) | 47 / 0,7 | 60 / 2,2 | 69 / 2,1 | 73 / 2,1 | 75 / 2,2 | 77 / 2,1 |
+| Klinge voll (Taumeln) + Gewehr (Stun) | 47 / 0,7 | 48 / 2,9 | 48 / 3,2 | 50 / 4,3 | 50 / 4,3 | 51 / 6,0 |
+| Keule voll + Donnerbüchse (Stun) | 25 / 0,6 | 62 / 3,3 | 72 / 3,3 | 74 / 3,3 | 77 / 3,3 | 78 / 3,3 |
+| Axt voll (Taumeln) + Donnerbüchse (Stun) | 18 / 0,7 | 60 / 2,1 | 71 / 2,1 | 75 / 2,1 | 76 / 2,1 | 77 / 1,8 |
+
+### Nachher (Schonzeit 1,5 s)
+
+| Angriff | ohne Stun | 10 % | 15 % | 20 % | 22,5 % | 25 % |
+|---|---|---|---|---|---|---|
+| Keule, getippt | 27 / 0,2 | 37 / 1,5 | 40 / 1,5 | 42 / 1,5 | 42 / 1,5 | 44 / 1,5 |
+| Keule, halb | 55 / 0,6 | 57 / 1,5 | 58 / 1,5 | 59 / 1,5 | 59 / 1,5 | 59 / 1,5 |
+| Keule, voll | 25 / 0,6 | 29 / 1,5 | 31 / 1,5 | 33 / 1,5 | 33 / 1,5 | 34 / 1,5 |
+| Jagdaxt, getippt | 0 / 0,0 | 14 / 1,5 | 19 / 1,5 | 23 / 1,5 | 23 / 1,5 | 24 / 1,5 |
+| Jagdaxt, halb | 46 / 0,7 | 41 / 1,7 | 39 / 1,7 | 40 / 1,7 | 40 / 1,7 | 40 / 1,7 |
+| Jagdaxt, voll | 18 / 0,7 | 22 / 1,5 | 24 / 1,5 | 25 / 1,5 | 25 / 1,5 | 27 / 1,5 |
+| Peitsche, getippt | 39 / 0,3 | 47 / 1,8 | 50 / 1,8 | 51 / 1,8 | 52 / 1,8 | 52 / 1,8 |
+| Peitsche, halb | 88 / 1,1 | 72 / 1,8 | 68 / 1,5 | 69 / 1,8 | 69 / 1,8 | 66 / 1,5 |
+| Peitsche, voll | 62 / 1,1 | 56 / 1,5 | 52 / 1,5 | 51 / 1,5 | 51 / 1,5 | 51 / 1,5 |
+| Gewehr | 0 / 0,0 | 8 / 1,5 | 12 / 1,5 | 14 / 1,5 | 14 / 1,5 | 16 / 1,5 |
+| Donnerbüchse | 0 / 0,0 | 34 / 1,5 | 36 / 1,5 | 37 / 1,5 | 38 / 1,5 | 39 / 1,5 |
+| Armbrust | 0 / 0,0 | 6 / 1,5 | 8 / 1,5 | 10 / 1,5 | 10 / 1,5 | 13 / 1,5 |
+| Messer | 0 / 0,0 | 11 / 1,5 | 15 / 1,5 | 17 / 1,5 | 17 / 1,5 | 19 / 1,5 |
+| Peitsche getippt + Donnerbüchse (beide Stun) | 39 / 0,3 | 55 / 1,8 | 58 / 1,8 | 58 / 1,8 | 58 / 1,8 | 59 / 1,8 |
+| Peitsche halb + Donnerbüchse (beide Stun) | 88 / 1,1 | 65 / 2,8 | 63 / 2,8 | 63 / 2,8 | 63 / 2,8 | 65 / 2,8 |
+| Keule getippt + Messer (beide Stun) | 27 / 0,2 | 39 / 1,7 | 45 / 1,7 | 46 / 1,7 | 47 / 1,7 | 48 / 1,7 |
+| Klinge voll (Taumeln) + Donnerbüchse (Stun) | 47 / 0,7 | 52 / 2,2 | 52 / 2,2 | 55 / 2,2 | 56 / 2,2 | 56 / 2,2 |
+| Klinge voll (Taumeln) + Gewehr (Stun) | 47 / 0,7 | 48 / 2,2 | 48 / 2,2 | 48 / 2,2 | 48 / 2,2 | 48 / 2,2 |
+| Keule voll + Donnerbüchse (Stun) | 25 / 0,6 | 48 / 2,1 | 51 / 2,1 | 53 / 2,1 | 53 / 2,1 | 53 / 2,1 |
+| Axt voll (Taumeln) + Donnerbüchse (Stun) | 18 / 0,7 | 45 / 2,1 | 47 / 2,1 | 48 / 2,1 | 48 / 2,0 | 49 / 2,1 |
+
+### Je Gegner auf höchster Stufe (25 %): handlungsunfähig % / längste Strecke s / Angriffe je Minute
+
+Unberührt greift ein Ghul 54,6-mal je Minute an, der Gruftwächter 23,4-mal, das Skelett 20,2-mal, die Fledermaus 37,6-mal, Gorm 20,2-mal. „-“: Die Waffe erreichte den Gegner nicht.
+
+Vorher:
+
+| Angriff | Ghul | starker Ghul | Gruftwächter | Skelett | Fledermaus | Gorm |
+|---|---|---|---|---|---|---|
+| Keule, getippt | 44 / 1,5 / 15,6 | 52 / 2,1 / 17,8 | 53 / 5,6 / 9,0 | 53 / 5,6 / 8,0 | 9 / 1,5 / 33,4 | - |
+| Keule, halb | 28 / 1,5 / 22,8 | 60 / 1,5 / 0,6 | 35 / 4,7 / 8,6 | 0 / 0,6 / 20,0 | 7 / 1,5 / 34,4 | - |
+| Keule, voll | 26 / 1,5 / 14,4 | 34 / 1,5 / 27,6 | 30 / 1,5 / 13,0 | 0 / 0,6 / 20,0 | 3 / 1,5 / 36,2 | - |
+| Jagdaxt, getippt | 41 / 4,0 / 30,6 | 41 / 4,0 / 30,6 | 41 / 4,0 / 12,4 | 41 / 4,0 / 10,4 | 7 / 3,2 / 34,0 | - |
+| Jagdaxt, halb | 42 / 4,4 / 17,0 | 35 / 5,8 / 32,0 | 32 / 5,8 / 13,0 | 4 / 4,4 / 19,2 | 5 / 4,4 / 35,4 | - |
+| Jagdaxt, voll | 28 / 1,5 / 33,0 | 29 / 1,5 / 35,4 | 29 / 1,5 / 14,2 | 4 / 1,5 / 19,2 | 5 / 1,5 / 35,4 | - |
+| Peitsche, getippt | 67 / 6,9 / 15,8 | 46 / 6,6 / 28,2 | 46 / 6,6 / 11,4 | 46 / 6,6 / 10,0 | 63 / 6,6 / 13,6 | 0 / 0,0 / 20,2 |
+| Peitsche, halb | 56 / 5,2 / 22,2 | 51 / 5,2 / 25,2 | 36 / 5,2 / 11,8 | 43 / 5,2 / 8,6 | 69 / 5,2 / 9,0 | 2 / 0,2 / 20,2 |
+| Peitsche, voll | 46 / 1,5 / 26,4 | 45 / 1,5 / 27,4 | 31 / 1,5 / 12,4 | 47 / 1,5 / 7,2 | 45 / 1,5 / 20,6 | 4 / 0,2 / 20,2 |
+| Gewehr | 22 / 5,7 / 42,0 | 22 / 5,7 / 42,0 | 22 / 5,7 / 17,6 | 22 / 5,7 / 15,2 | 22 / 5,7 / 28,6 | 0 / 0,0 / 20,2 |
+| Donnerbüchse | 73 / 1,5 / 6,8 | 73 / 1,5 / 6,8 | 73 / 1,5 / 3,0 | 68 / 1,5 / 4,4 | 27 / 1,5 / 26,6 | 0 / 0,0 / 20,2 |
+| Armbrust | 13 / 1,5 / 46,6 | 13 / 1,5 / 46,6 | 13 / 1,5 / 19,4 | 13 / 1,5 / 17,2 | 13 / 1,5 / 32,2 | 0 / 0,0 / 20,2 |
+| Messer | 26 / 3,5 / 39,4 | 26 / 3,5 / 39,4 | 26 / 3,5 / 15,8 | 26 / 3,5 / 14,4 | 8 / 2,5 / 34,2 | 0 / 0,0 / 20,2 |
+| Peitsche getippt + Donnerbüchse (beide Stun) | 85 / 8,8 / 3,4 | 85 / 8,8 / 3,4 | 85 / 8,8 / 1,0 | 84 / 12,5 / 1,4 | 83 / 11,7 / 4,8 | 0 / 0,0 / 20,2 |
+| Peitsche halb + Donnerbüchse (beide Stun) | 82 / 5,3 / 4,6 | 81 / 5,4 / 4,8 | 81 / 5,3 / 1,4 | 81 / 5,2 / 1,2 | 78 / 8,8 / 6,4 | 2 / 0,2 / 20,2 |
+| Keule getippt + Messer (beide Stun) | 58 / 3,5 / 10,8 | 63 / 3,8 / 13,4 | 61 / 6,7 / 6,8 | 61 / 6,7 / 6,8 | 13 / 3,6 / 31,6 | 0 / 0,0 / 20,2 |
+| Klinge voll (Taumeln) + Donnerbüchse (Stun) | 77 / 2,1 / 4,8 | 76 / 1,8 / 5,2 | 75 / 2,1 / 2,8 | 56 / 1,8 / 7,2 | 32 / 1,7 / 24,8 | 0 / 0,0 / 20,2 |
+| Klinge voll (Taumeln) + Gewehr (Stun) | 51 / 6,0 / 9,4 | 35 / 5,7 / 32,4 | 33 / 6,0 / 12,4 | 22 / 5,7 / 15,0 | 23 / 5,7 / 27,6 | 0 / 0,0 / 20,2 |
+| Keule voll + Donnerbüchse (Stun) | 51 / 3,3 / 8,8 | 78 / 3,3 / 3,0 | 74 / 1,6 / 3,2 | 56 / 1,6 / 7,6 | 25 / 1,6 / 27,0 | 0 / 0,0 / 20,2 |
+| Axt voll (Taumeln) + Donnerbüchse (Stun) | 75 / 1,8 / 6,2 | 77 / 1,8 / 5,0 | 76 / 1,8 / 2,6 | 62 / 1,8 / 5,8 | 37 / 1,8 / 22,4 | 0 / 0,0 / 20,2 |
+
+Nachher:
+
+| Angriff | Ghul | starker Ghul | Gruftwächter | Skelett | Fledermaus | Gorm |
+|---|---|---|---|---|---|---|
+| Keule, getippt | 32 / 1,5 / 22,4 | 44 / 1,5 / 23,2 | 28 / 1,5 / 15,6 | 28 / 1,5 / 13,8 | 9 / 1,5 / 33,4 | - |
+| Keule, halb | 28 / 1,5 / 22,8 | 59 / 1,5 / 0,6 | 28 / 1,5 / 10,8 | 0 / 0,6 / 20,0 | 7 / 1,5 / 34,4 | - |
+| Keule, voll | 26 / 1,5 / 14,4 | 34 / 1,5 / 27,6 | 25 / 1,5 / 13,8 | 0 / 0,6 / 20,0 | 3 / 1,5 / 36,2 | - |
+| Jagdaxt, getippt | 24 / 1,5 / 40,0 | 24 / 1,5 / 40,0 | 24 / 1,5 / 16,4 | 24 / 1,5 / 14,6 | 5 / 1,5 / 35,6 | - |
+| Jagdaxt, halb | 40 / 1,7 / 15,6 | 29 / 1,7 / 35,4 | 25 / 1,7 / 15,2 | 2 / 1,5 / 19,6 | 5 / 1,5 / 35,6 | - |
+| Jagdaxt, voll | 26 / 1,5 / 34,4 | 26 / 1,5 / 38,2 | 27 / 1,5 / 13,6 | 11 / 1,5 / 18,6 | 5 / 1,5 / 35,0 | - |
+| Peitsche, getippt | 52 / 1,8 / 24,6 | 23 / 1,5 / 41,2 | 23 / 1,5 / 17,2 | 23 / 1,5 / 15,0 | 48 / 1,8 / 19,8 | 0 / 0,0 / 20,2 |
+| Peitsche, halb | 47 / 1,5 / 26,8 | 46 / 1,5 / 27,6 | 30 / 1,5 / 12,2 | 36 / 1,5 / 10,4 | 66 / 1,5 / 10,4 | 2 / 0,2 / 20,2 |
+| Peitsche, voll | 44 / 1,5 / 27,8 | 43 / 1,5 / 28,2 | 28 / 1,5 / 13,8 | 51 / 1,5 / 4,8 | 42 / 1,5 / 21,4 | 4 / 0,2 / 20,2 |
+| Gewehr | 16 / 1,5 / 45,2 | 16 / 1,5 / 45,2 | 16 / 1,5 / 19,0 | 16 / 1,5 / 16,4 | 16 / 1,5 / 30,8 | 0 / 0,0 / 20,2 |
+| Donnerbüchse | 39 / 1,5 / 32,6 | 39 / 1,5 / 32,6 | 39 / 1,5 / 11,8 | 38 / 1,5 / 11,4 | 20 / 1,5 / 28,8 | 0 / 0,0 / 20,2 |
+| Armbrust | 13 / 1,5 / 46,6 | 13 / 1,5 / 46,6 | 13 / 1,5 / 19,4 | 13 / 1,5 / 17,2 | 13 / 1,5 / 32,2 | 0 / 0,0 / 20,2 |
+| Messer | 19 / 1,5 / 43,2 | 19 / 1,5 / 43,2 | 19 / 1,5 / 18,0 | 19 / 1,5 / 15,8 | 6 / 1,5 / 35,2 | 0 / 0,0 / 20,2 |
+| Peitsche getippt + Donnerbüchse (beide Stun) | 39 / 1,5 / 32,4 | 39 / 1,5 / 32,4 | 39 / 1,5 / 12,0 | 39 / 1,5 / 11,2 | 59 / 1,8 / 15,4 | 0 / 0,0 / 20,2 |
+| Peitsche halb + Donnerbüchse (beide Stun) | 57 / 2,4 / 22,4 | 47 / 2,2 / 29,6 | 49 / 2,2 / 6,0 | 53 / 2,6 / 6,4 | 65 / 2,8 / 11,6 | 2 / 0,2 / 20,2 |
+| Keule getippt + Messer (beide Stun) | 43 / 1,7 / 16,8 | 48 / 1,7 / 21,2 | 31 / 1,5 / 14,8 | 31 / 1,5 / 13,2 | 11 / 1,7 / 31,4 | 0 / 0,0 / 20,2 |
+| Klinge voll (Taumeln) + Donnerbüchse (Stun) | 56 / 2,2 / 8,8 | 49 / 2,2 / 25,4 | 47 / 2,2 / 10,0 | 34 / 1,7 / 12,4 | 23 / 1,7 / 26,8 | 0 / 0,0 / 20,2 |
+| Klinge voll (Taumeln) + Gewehr (Stun) | 48 / 2,2 / 8,6 | 29 / 1,9 / 35,0 | 28 / 1,9 / 14,0 | 16 / 1,5 / 16,2 | 17 / 1,6 / 30,0 | 0 / 0,0 / 20,2 |
+| Keule voll + Donnerbüchse (Stun) | 40 / 2,0 / 12,4 | 53 / 2,0 / 16,6 | 44 / 2,1 / 10,8 | 35 / 2,1 / 12,0 | 18 / 1,6 / 29,6 | 0 / 0,0 / 20,2 |
+| Axt voll (Taumeln) + Donnerbüchse (Stun) | 47 / 2,0 / 24,0 | 49 / 2,1 / 26,6 | 47 / 2,0 / 10,2 | 35 / 1,7 / 12,0 | 24 / 1,7 / 28,0 | 0 / 0,0 / 20,2 |
+
+### Offen: Der Konter allein kann Angriffe ganz verhindern
+
+Im gleichmäßigen Takt kommen Ghul und Fledermaus gegen die halb geladene Peitsche, das Skelett gegen die voll geladene und der starke Ghul gegen die halb geladene Keule (0,6 je Minute) nicht mehr zum Angriff, **auch ganz ohne Stun**. Die längste Strecke am Stück bleibt dabei bei 1,1 s: Der Gegner handelt, aber jedes Ausholen wird gekontert. Das ist der Konter (#1087), nicht der Stun oder das Taumeln im Wechsel; an ihm ist hier nichts geändert. Wie viel davon mit menschlicher Streuung übrig bleibt, ist hier nicht gemessen.

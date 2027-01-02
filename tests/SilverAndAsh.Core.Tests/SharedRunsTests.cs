@@ -41,6 +41,21 @@ public class SharedRunsTests
         Assert.Equal(1, started[2]);
     }
 
+    // A test that compares a run with "the same run again" would check nothing if both came from one run.
+    [Fact]
+    public void Twice_runs_twice_and_not_one_run_for_both_keys()
+    {
+        var started = 0;
+        var runs = SharedRuns.Twice(() => Interlocked.Increment(ref started));
+
+        var first = runs.Get(0);
+        var second = runs.Get(1);
+
+        Assert.Equal([1, 2], new[] { first, second }.Order());
+        Assert.Equal(first, runs.Get(0));
+        Assert.Equal(2, started);
+    }
+
     [Fact]
     public void Side_by_side_the_first_request_starts_every_run_and_the_runs_really_overlap()
     {
