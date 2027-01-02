@@ -77,20 +77,7 @@ Wirft das Spiel in einem Szenario eine Ausnahme, wird daraus ein Befund mit Szen
 
 ### PR gegen `main` vergleichen
 
-Weil die Zähler ohne Zeiten ausgegeben werden, lassen sich zwei Läufe direkt vergleichen. Den Stand von `main` holt man in einen zweiten Arbeitsordner (*Worktree*: ein weiterer ausgecheckter Stand desselben Repositorys):
-
-```
-git fetch origin
-git worktree add tmp/vergleich-main origin/main
-dotnet run --project tmp/vergleich-main/tools/SilverAndAsh.BotRun -c Release -- arena --repo tmp/vergleich-main > tmp/main.txt
-dotnet run --project tools/SilverAndAsh.BotRun -c Release -- arena > tmp/pr.txt
-git diff --no-index tmp/main.txt tmp/pr.txt
-git worktree remove tmp/vergleich-main
-```
-
-Der zweite Arbeitsordner und die beiden Ausgaben liegen unter `tmp/` im eigenen Arbeitsordner, nicht daneben und nicht in `%TEMP%` (Issue #1442); `tmp/` nie committen. Solange `main` das Werkzeug noch nicht hat, geht das erst nach dem Merge von #573.
-
-Ein Agent, der selbst schon in einem Worktree arbeitet, legt keinen zweiten an. Er holt den Stand von `main` für einzelne Dateien mit `git checkout origin/main -- <pfad>`, lässt den Modus laufen und holt seinen eigenen Stand mit `git checkout HEAD -- <pfad>` zurück.
+Dafür gibt es `python tools/core_vergleich.py`: Es baut beide Stände, spielt sie mit dem Bot und meldet, ob sich etwas unterscheidet. Beschrieben im Abschnitt „Alt gegen neu vergleichen“ am Ende dieser Datei. Einen zweiten Arbeitsordner braucht es dafür nicht.
 
 ### Hallen mit Props (`furnished`)
 
