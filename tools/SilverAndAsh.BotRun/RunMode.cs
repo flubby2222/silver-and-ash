@@ -12,7 +12,7 @@ namespace SilverAndAsh.BotRun;
 /// </summary>
 internal sealed class RunMode
 {
-    public const string ReadingNote = "NOTE run bot: fights as the fight bot does (never dashes in the air, cannot use the club); knows the whole map and what lies in it; walks (no teleporters); takes items but no weapons; breaks every breakable prop a blow reaches; strikes secret walls in --order all; spends a key where it comes to the first lock; picks the first boon; throws its silver into Sirius' Relief when it is in that room, and before Gorm once nothing else is left. Unless --mortal the player cannot die (damage taken says what a real one would need).";
+    public const string ReadingNote = "NOTE run bot: fights as the fight bot does (never dashes in the air, cannot use the club); turns its view to its target at once, not through the input; knows the whole map and what lies in it; walks (no teleporters); takes items but no weapons; breaks every breakable prop a blow reaches; strikes secret walls in --order all; spends a key where it comes to the first lock; picks the first boon; throws its silver into Sirius' Relief when it is in that room, and before Gorm once nothing else is left. Unless --mortal the player cannot die (damage taken says what a real one would need) and, with health above boons.healthCap, is never offered the boon Health.";
 
     private readonly List<int> _seeds = [];
     private LevelZero? _zero;

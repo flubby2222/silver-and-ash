@@ -609,6 +609,29 @@ public class ShowroomLayoutTests
     }
 
     [Fact]
+    public void A_niche_another_block_put_up_first_gets_no_flat_niche_label()
+    {
+        // Issue #748: the flat niches' labels go over the westmost niche their own block puts up. A niche already on the
+        // list, further west than any of them, must not take the label away from them.
+        var section = Layout.Sections[0];
+        var west = new ExhibitWallNiche(
+            section.Variant, WallNicheSize.Corridor,
+            Layout.Level.CellCenter(section.CorridorX, section.SouthRowOf(ShowroomPart.Corridor)), -Vector3.UnitZ)
+        {
+            Form = WallNicheForm.Deep,
+        };
+
+        var layout = ShowroomLayout.BuildOutOfOrder(west);
+
+        Assert.Contains(west, layout.Exhibits.WallNiches);
+        static IEnumerable<ShowroomLabel> FlatNicheLabels(ShowroomLayout of) => of.Labels
+            .Where(label => label.Text == ShowroomLayout.NicheLabel(WallNicheSize.Corridor))
+            .OrderBy(label => label.Position.Z)
+            .ThenBy(label => label.Position.X);
+        Assert.Equal(FlatNicheLabels(Layout), FlatNicheLabels(layout));
+    }
+
+    [Fact]
     public void Deep_niches_with_and_without_shelf_stand_at_every_wall_variant_in_both_sizes()
     {
         foreach (var section in Layout.Sections)
@@ -918,6 +941,17 @@ public class ShowroomLayoutTests
     }
 
     private sealed record UnknownPiece() : ShowroomPiece("Unknown");
+
+    [Fact]
+    public void An_enemy_without_an_entry_of_its_own_is_refused_by_name_instead_of_taking_Gorms_place()
+    {
+        // Issue #748: a fourth kind of enemy without its entry in ShowroomLayout.EnemyKinds would stand as a second boss.
+        var refused = Assert.Throws<ArgumentOutOfRangeException>(() => ShowroomLayout.Build(
+            [.. ShowroomPieces.All, new EnemyPiece("Nobody", (ShowroomEnemy)99)]));
+
+        Assert.Contains("EnemyKinds", refused.Message, StringComparison.Ordinal);
+        Assert.Equal((ShowroomEnemy)99, refused.ActualValue);
+    }
 
     [Fact]
     public void The_player_has_every_weapon_place_filled()
