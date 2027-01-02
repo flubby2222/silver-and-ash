@@ -23,14 +23,15 @@ Stand der Prüfung: 2026-12-14, `main` bei `fe75387f`; Hit-Stop und Kamerawackel
 - Stun ist ein Statuseffekt (`StatusKind.Stun`) und einer von fünf Effekten, die eine gefundene Waffe tragen kann: [WeaponEffects.cs](../../src/SilverAndAsh.Core/Gameplay/WeaponEffects.cs) (Liste `Choosable`). Die Startwaffen tragen nie einen Effekt.
 - Anteil der gefundenen Waffen mit Effekt: `balance:statusEffects.weaponShare` (Stand: 0.3). Die Chance je Treffer hängt von der Güte der Waffe ab: `balance:statusEffects.weaponHitChance.common`, `.rare`, `.epic`, `.legendary`, `.vampiric` (Stand: 0.1, 0.15, 0.2, 0.225 vorläufig, 0.25). Beide Würfe laufen mit eigenen Zufallsströmen aus dem Seed der Welt (`WeaponEffects.RollFind`, `RollHit`).
 - Ein Nahkampfschlag ruft zuerst Schaden, dann Zurückschleudern und Heranziehen auf, danach würfelt er den Waffeneffekt für jeden getroffenen, noch lebenden Gegner einzeln (`SetOffWeaponEffect`, `SetOffForEachHit`; trifft ein Schwung drei Ghule, wird dreimal gewürfelt; bei mehreren Treffern auf denselben Gegner, etwa Schrot, wird je Treffer gewürfelt und der Effekt höchstens einmal gesetzt; `Leech` würfelt auch für getötete Gegner): `StrikeWithMelee` in [GameWorld.Combat.cs](../../src/SilverAndAsh.Core/Gameplay/GameWorld.Combat.cs).
-- Dauer: `balance:statusEffects.stun.seconds` (Stand: 1.5 s, vorläufig, höchstens 5). Trifft Stun einen Gegner, der schon betäubt ist, bleibt die längere der beiden Restzeiten ([StatusEffects.cs](../../src/SilverAndAsh.Core/Gameplay/StatusEffects.cs)); sie addiert sich nicht.
+- Dauer: `balance:statusEffects.stun.seconds` (Stand: 1.5 s, vorläufig, höchstens 5). Bei Ghul, Fledermaus, Gruftwächter und Skelett wird ein laufender Stun nie erneuert oder verlängert.
+- **Schonzeit** (#1088, vorläufig): `balance:statusEffects.stun.graceSeconds` (Stand: 1.5 s, höchstens 60). So lange nach dem Ende eines Stuns nimmt ein solcher Gegner keinen neuen an ([Stun.cs](../../src/SilverAndAsh.Core/Gameplay/Stun.cs), `BeginGrace`). Treffer in dieser Zeit richten Schaden an wie sonst; gewürfelt wird weiter, der Wurf verpufft. Andere Effekte und das Taumeln sind davon nicht berührt. Gorm hat keine Schonzeit, weil der Stun ihn nur verlangsamt. Messung je Waffe in [docs/balancing.md](../balancing.md).
 - Betäubte Gegner stehen still und greifen nicht an:
   - Ghul: ein Ausholen wird abgebrochen (`BeStunned`), der Ghul läuft danach wieder los: [Ghoul.cs](../../src/SilverAndAsh.Core/Gameplay/Ghoul.cs).
   - Ghul-Variante: auch der Sprung wird abgebrochen, in jeder Phase; aus der Luft fällt sie zu Boden: [Ghoul.Leap.cs](../../src/SilverAndAsh.Core/Gameplay/Ghoul.Leap.cs).
   - Fledermaus: Spucken, Kreischen und Sturzflug werden abgebrochen: [Bat.cs](../../src/SilverAndAsh.Core/Gameplay/Bat.cs).
   - Armbrust-Skelett: Spannen und Zielen werden abgebrochen, danach beginnt es von vorn: [CrossbowSkeleton.cs](../../src/SilverAndAsh.Core/Gameplay/CrossbowSkeleton.cs).
   - Gruftwächter: ein Ausholen wird abgebrochen: [CryptWarden.cs](../../src/SilverAndAsh.Core/Gameplay/CryptWarden.cs).
-- Ob Stun auch tote Gegner, den Egel-Effekt (`Leech`) oder Immune trifft, regelt `ApplyStatus` in [GameWorld.Combat.cs](../../src/SilverAndAsh.Core/Gameplay/GameWorld.Combat.cs): tote Gegner und `Leech` bekommen keinen Effekt. Eine Schonzeit nach einem Stun gibt es bei keinem Gegner: Ein neuer Treffer setzt die Zeit neu (Messung je Waffe in [docs/balancing.md](../balancing.md), Schonzeit: Issue #1088).
+- Ob Stun auch tote Gegner, den Egel-Effekt (`Leech`) oder Immune trifft, regelt `ApplyStatus` in [GameWorld.Combat.cs](../../src/SilverAndAsh.Core/Gameplay/GameWorld.Combat.cs): tote Gegner, `Leech` und ein Stun in der Schonzeit bekommen keinen Effekt.
 - Darstellung: drei Funken in Plus-Form über dem Gegner ([StunLook.cs](../../src/SilverAndAsh.Core/Presentation/StunLook.cs), gezeichnet in [StatusView.cs](../../src/SilverAndAsh.Game/Rendering/StatusView.cs)).
 
 ### Gorm: langsamer statt stehen
@@ -39,7 +40,7 @@ Gorm bleibt vom Stun nicht stehen (Issue #1594; [GormPace.cs](../../src/SilverAn
 
 - Er geht für die Dauer des Stuns um `balance:statusEffects.stun.gormSlow` langsamer (Stand: 20 %). Ausholen, Angriffe, Pausen und der Sturmangriff bleiben gleich schnell.
 - Grabeskälte bremst ihn um `balance:statusEffects.graveChill.gormSlow` (Stand: 20 %). Beides zugleich addiert sich nicht, die stärkere Verlangsamung gilt.
-- Er hat keine Schonzeit gegen neue Betäubung und kein Zurückschleudern (`Knockback => null` in [Gorm.cs](../../src/SilverAndAsh.Core/Gameplay/Gorm.cs)).
+- Er hat keine Schonzeit gegen neue Betäubung (ein neuer Treffer setzt die Zeit neu) und kein Zurückschleudern (`Knockback => null` in [Gorm.cs](../../src/SilverAndAsh.Core/Gameplay/Gorm.cs)).
 
 Kurz anhalten kann ihn nur das Taumeln.
 
