@@ -61,18 +61,20 @@ public static class Pathfinder
     /// <summary>
     /// The cell nearest to <paramref name="target"/> (on the ground plane, to its nearest edge) of all a way leads to from
     /// <paramref name="start"/> under the rules of <see cref="FindPath"/> - for a walker whose target stands where none leads
-    /// (issue #535). Of several equally near ones the one with the fewest steps to it.
+    /// (issue #535). Of several equally near ones the one with the fewest steps to it, and none of those in
+    /// <paramref name="taken"/>; if there is no other, the start itself.
     /// </summary>
-    internal static (int X, int Z) NearestReachable(Level level, (int X, int Z) start, Vector3 target, float stepHeight)
+    internal static (int X, int Z) NearestReachable(
+        Level level, (int X, int Z) start, Vector3 target, float stepHeight, HashSet<(int X, int Z)>? taken = null)
     {
         var nearest = start;
-        var shortest = DistanceTo(start);
+        var shortest = float.PositiveInfinity;
         var known = new HashSet<(int X, int Z)> { start };
         var open = new Queue<(int X, int Z)>(known);
         while (open.TryDequeue(out var current))
         {
             var distance = DistanceTo(current);
-            if (distance < shortest)
+            if (distance < shortest && taken?.Contains(current) != true)
             {
                 (nearest, shortest) = (current, distance);
             }

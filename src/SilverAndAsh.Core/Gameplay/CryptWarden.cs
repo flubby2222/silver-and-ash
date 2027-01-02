@@ -190,6 +190,8 @@ public sealed partial class CryptWarden : IEnemy, IGuarded
 
     void IEnemy.PlaceAt(Vector3 position) => PlaceAt(position);
 
+    (int X, int Z)? IEnemy.WaitingCell => _approach.WaitingCell;
+
     bool IEnemy.HasNoticed(Player player) => ReferenceEquals(_target, player) || (_alerted && _target is null);
 
     void IEnemy.TakeTurns(AttackTurns turns) => _turns = turns;
@@ -466,7 +468,7 @@ public sealed partial class CryptWarden : IEnemy, IGuarded
 
     private void Walk(Level level, Player target, IReadOnlyList<CylinderBody> obstacles)
     {
-        var next = _approach.Next(WaysIn(level), level, Position, target);
+        var next = _approach.Next(WaysIn(level), level, Position, target, _others);
         if (next is not { } point || EnemySteering.FlatDistance(Position, point) < 0.001f)
         {
             if (_approach.Waits)

@@ -99,4 +99,22 @@ public partial class HeightWaysTests
         world.Player.PlaceAt(new Vector3(18f, 0f, 15f));
         ComesAndHits(world, warden, seconds: 15);
     }
+
+    // Each in a cell of its own: on the same place they would push each other about without end.
+    [Fact]
+    public void Two_wardens_below_a_player_wait_side_by_side_and_stand_still()
+    {
+        var world = HallWith(Ground.BareLedge, 2.5f, Walker.CryptWarden, [(10, 3), (10, 6)], new Vector3(8f, 2.5f, 11f));
+        Assert.All(world.CryptWardens, warden => warden.TakeDamage(0, []));
+        RunTicks(world, PlayerInput.None, 20 * Second);
+
+        var stand = world.CryptWardens.Select(warden => warden.Position).ToList();
+        Assert.Equal(2, stand.Select(place => Level.ToGrid(place.X, place.Z)).Distinct().Count());
+        Assert.All(stand, place => Assert.True(FlatDistance(place, new Vector3(10f, 0f, 11f)) < 3f, $"One waits at {place}."));
+        for (var tick = 0; tick < 5 * Second; tick++)
+        {
+            world.Tick(PlayerInput.None);
+            Assert.Equal(stand, world.CryptWardens.Select(warden => warden.Position));
+        }
+    }
 }

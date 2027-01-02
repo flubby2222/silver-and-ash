@@ -221,4 +221,17 @@ public class PathfinderTests
         Assert.Equal((nearestX, nearestZ), Pathfinder.NearestReachable(
             level, (level.PlayerStartX, level.PlayerStartZ), new Vector3(x, 0f, z), BodySizes.Player.StepHeight));
     }
+
+    [Theory]
+    [InlineData(new[] { 2 }, 1)]
+    [InlineData(new[] { 2, 0 }, 1)]
+    [InlineData(new[] { 2, 1 }, 0)]       // it stays where it stands
+    [InlineData(new[] { 2, 1, 0 }, 0)]    // not even that is free
+    public void The_nearest_cell_is_none_of_the_taken_ones(int[] taken, int nearest)
+    {
+        var level = LevelParser.Parse("P..3");
+
+        Assert.Equal((nearest, 0), Pathfinder.NearestReachable(
+            level, (0, 0), new Vector3(7f, 0f, 1f), BodySizes.Player.StepHeight, [.. taken.Select(x => (x, 0))]));
+    }
 }

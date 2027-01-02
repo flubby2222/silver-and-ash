@@ -29,11 +29,15 @@ internal sealed class Approach(EnemySteering steering, float radius, float heigh
     /// <summary>True while it waits at the place nearest to a player it cannot get to.</summary>
     public bool Waits { get; private set; }
 
+    /// <summary>The cell it waits in, or goes to for that; null while a way leads to the player.</summary>
+    public (int X, int Z)? WaitingCell => _isCutOff && _searchedFor is not null ? _nearest : null;
+
     /// <summary>
     /// The point to head for from <paramref name="position"/>, as <see cref="EnemySteering.NextPoint"/>. Null if there is no way, or
-    /// if it stands as near to the <paramref name="target"/> as it gets (<see cref="Waits"/>).
+    /// if it stands as near to the <paramref name="target"/> as it gets (<see cref="Waits"/>). It keeps out of the cells the
+    /// <paramref name="others"/> wait in (itself may be among them): two in one place would push each other about.
     /// </summary>
-    public Vector3? Next(Level ways, Level level, Vector3 position, Player target)
+    public Vector3? Next(Level ways, Level level, Vector3 position, Player target, IEnumerable<IEnemy>? others = null)
     {
         var from = Foothold.Of(level, ways, position, radius, height, StepHeight);
         var to = Foothold.Of(level, ways, target.Position, target.Body.Radius, target.Body.Height, StepHeight);
@@ -51,18 +55,20 @@ internal sealed class Approach(EnemySteering steering, float radius, float heigh
             (_isCutOff, _searchedFor) = (true, null);
         }
 
-        return ToTheNearestPlace(ways, level, from, target.Position);
+        return ToTheNearestPlace(ways, level, from, target.Position, others ?? []);
     }
 
     // The cell is searched only when the player changes his: of two equally near ones it keeps the one it set out for. And if
     // no way leads there any more: it was pushed down somewhere.
-    private Vector3? ToTheNearestPlace(Level ways, Level level, Vector3 from, Vector3 target)
+    private Vector3? ToTheNearestPlace(Level ways, Level level, Vector3 from, Vector3 target, IEnumerable<IEnemy> others)
     {
         var goal = Level.ToGrid(target.X, target.Z);
         if (_searchedFor != (ways, goal))
         {
+            _searchedFor = null;   // its own cell is free again, too
+            var taken = others.Where(other => other.IsHittable).Select(other => other.WaitingCell).OfType<(int X, int Z)>().ToHashSet();
+            _nearest = Pathfinder.NearestReachable(ways, Level.ToGrid(from.X, from.Z), target, StepHeight, taken);
             _searchedFor = (ways, goal);
-            _nearest = Pathfinder.NearestReachable(ways, Level.ToGrid(from.X, from.Z), target, StepHeight);
         }
 
         var place = PlaceIn(ways, _nearest, target);
